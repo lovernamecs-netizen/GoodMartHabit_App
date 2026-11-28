@@ -133,9 +133,7 @@
           <button id="btnUnitCompare" type="button" class="px-2 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-[10px] font-bold transition">
             단가
           </button>
-          <button id="btnProModal" type="button" class="px-2 py-1 rounded-lg mart-yellow text-slate-950 text-[10px] font-extrabold shadow-sm">
-            PRO
-          </button>
+
         </div>
       </div>
 
@@ -201,14 +199,6 @@
           <div id="planListContainer" class="space-y-2"></div>
         </div>
 
-        <!-- Free-Tier Ad Slot (Removable in PRO) -->
-        <div id="adBanner" class="bg-white border border-dashed border-slate-300 rounded-xl p-2.5 flex items-center justify-between gap-2">
-          <div class="flex items-center gap-2 min-w-0">
-            <span class="px-1.5 py-0.5 rounded bg-[#ffedd5] text-slate-600 text-[9px] font-bold shrink-0">AD</span>
-            <span class="text-[11px] text-slate-500 truncate">이번 주 대형마트 전단 특가 · 광고 제거는 PRO에서</span>
-          </div>
-          <button id="btnAdUpgrade" type="button" class="text-[10px] font-bold text-[#EA580C] shrink-0">제거</button>
-        </div>
       </section>
 
       <!-- VIEW 3: Monthly Calendar & Spending Habit Report -->
@@ -342,11 +332,13 @@
   <!-- MODAL 1: One-Handed Bottom-Sheet Camera OCR Scanner -->
   <div id="scanModal" class="modal-backdrop fixed inset-0 z-50 hidden bg-slate-950/55 flex items-end justify-center p-0 sm:p-4">
     <div class="modal-droplet-panel bg-white/95 backdrop-blur-md w-full max-w-md rounded-t-2xl sm:rounded-2xl max-h-[92vh] flex flex-col overflow-hidden">
-      <!-- Compact Header -->
+      <!-- Compact Header + Locked Category Target Banner -->
       <div class="px-4 py-3 flex items-center justify-between border-b border-orange-100 shrink-0">
         <div>
           <h3 class="text-sm font-extrabold text-slate-900">가격표 스캔 &amp; 카트 담기</h3>
-          <p class="text-[11px] text-slate-500">기본 개당 가격 · 하단 엄지 버튼으로 한 손 조작</p>
+          <div id="scanTargetBanner" class="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-orange-100 text-[#C2410C]">
+            ⚡ 예정 외 구매
+          </div>
         </div>
         <button id="btnCloseScan" type="button" class="text-slate-400 hover:text-slate-800 text-base font-bold px-2">✕</button>
       </div>
@@ -375,6 +367,8 @@
 
         <!-- Past Price Alert -->
         <div id="pastPriceAlert" class="hidden bg-amber-50 border border-amber-300 rounded-xl px-3 py-2 text-[11px] font-bold text-amber-900"></div>
+        <!-- Mart Special Deal Badges (Costco *, +, 70원 / Traders Card Deal) -->
+        <div id="dealBadgesBox" class="hidden flex flex-wrap gap-1.5"></div>
 
         <!-- Editable Extracted Fields -->
         <div class="space-y-2.5 price-tag rounded-xl p-3">
@@ -545,26 +539,6 @@
     </div>
   </div>
 
-  <!-- MODAL 4: PRO Preview -->
-  <div id="proModal" class="modal-backdrop fixed inset-0 z-50 hidden bg-slate-950/55 flex items-center justify-center p-4">
-    <div class="modal-droplet-panel bg-white/95 backdrop-blur-md w-full max-w-sm rounded-2xl p-5 space-y-3">
-      <div class="flex items-center justify-between">
-        <span class="px-2 py-0.5 rounded mart-yellow text-slate-950 text-[10px] font-extrabold">좋은마트습관 PRO</span>
-        <button id="btnClosePro" type="button" class="text-slate-400 font-bold px-2">✕</button>
-      </div>
-      <h3 class="text-base font-extrabold text-slate-900">더 똑똑한 장보기 프리미엄</h3>
-      <ul class="space-y-1.5 text-xs text-slate-600">
-        <li>✓ 앱 내 모든 배너 광고 완전 제거</li>
-        <li>✓ 가족 실시간 장보기 리스트 동기화</li>
-        <li>✓ 월간 지출 내역 엑셀(CSV) 내보내기</li>
-        <li>✓ 무제한 품목별 역대 최저가 추적</li>
-      </ul>
-      <button id="btnActivateDemoPro" type="button" class="w-full py-2.5 rounded-xl mart-blue text-white text-xs font-extrabold">
-        PRO 체험 모드 켜기 (광고 숨기기)
-      </button>
-    </div>
-  </div>
-
   <!-- MODAL 5: Budget Edit -->
   <div id="budgetModal" class="modal-backdrop fixed inset-0 z-50 hidden bg-slate-950/55 flex items-center justify-center p-4">
     <div class="modal-droplet-panel bg-white/95 backdrop-blur-md w-full max-w-xs rounded-2xl p-4 space-y-3">
@@ -589,7 +563,6 @@
         budget: 50000,
         soundOn: true,
         scanPos: 'left', // 'left' | 'center' | 'right'
-        isPro: false,
         plans: [],      // { id, name, estPrice, matchedCartId }
         cart: [],       // { id, name, planId, isWeight, unitPrice, qty, baseG, basePrice, actualG, discType, discVal, rawTotal, finalTotal }
         cartDiscounts: { pct: 0, won: 0, cardMin: 50000, cardWon: 0 },
@@ -599,6 +572,8 @@
       };
 
       let scanMode = 'unit'; // 'unit' | 'weight'
+      let currentScanBadges = [];
+      let activeLockedPlanId = '';
       let demoScanIdx = 0;
 
       const $ = (id) => document.getElementById(id);
@@ -651,7 +626,6 @@
             budget: state.budget,
             soundOn: state.soundOn,
             scanPos: state.scanPos,
-            isPro: state.isPro,
             plans: state.plans,
             cart: state.cart,
             cartDiscounts: state.cartDiscounts,
@@ -668,7 +642,6 @@
           if (typeof d.budget === 'number') state.budget = d.budget;
           if (typeof d.soundOn === 'boolean') state.soundOn = d.soundOn;
           if (d.scanPos === 'left' || d.scanPos === 'center' || d.scanPos === 'right') state.scanPos = d.scanPos;
-          if (typeof d.isPro === 'boolean') state.isPro = d.isPro;
           if (Array.isArray(d.plans)) state.plans = d.plans;
           if (Array.isArray(d.cart)) state.cart = d.cart;
           if (d.cartDiscounts) state.cartDiscounts = { ...state.cartDiscounts, ...d.cartDiscounts };
@@ -725,7 +698,20 @@
         return { rawSum, itemDisc, cartDisc: afterItemSum - finalSum, finalSum, memberSavings, memberFinalSum };
       }
 
-      // --- Fuzzy Matcher (OCR Name -> Planned List) ---
+      // --- Semantic Synonym & Fuzzy Matcher (e.g., 'LG 스탠바이미 고' -> 'TV') ---
+      const MART_SYNONYMS = [
+        ['tv', '티비', '텔레비전', '스탠바이미', 'stanby', '올레드', 'oled', 'qled', 'uhd', '더프레임', '스마트모니터'],
+        ['고기', '돼지고기', '소고기', '삼겹살', '목살', '한돈', '한우', '항정살', '갈비', '등심', '부채살', '차돌', '정육'],
+        ['계란', '달걀', '대란', '특란', '왕란', '유정란', '무항생제', '동물복지란'],
+        ['우유', '유제품', '서울우유', '매일우유', '멸균우유', '저지방', '아몬드브리즈', '요거트', '치즈'],
+        ['라면', '면', '신라면', '진라면', '짜파게티', '불닭', '너구리', '비빔면', '칼국수', '우동', '파스타'],
+        ['주방', '찜기', '냄비', '프라이팬', '그릇', '실리만', '멀티찜기', '테팔', '락앤락', '글라스락', '코렐'],
+        ['세제', '휴지', '생필품', '다우니', '퍼실', '테크', '크리넥스', '키친타올', '물티슈', '샴푸', '치약'],
+        ['과자', '간식', '빵', '쿠키', '초콜릿', '크루아상', '베이글', '머핀', '포테토칩', '하리보'],
+        ['과일', '야채', '채소', '사과', '바나나', '딸기', '포도', '샤인머스캣', '귤', '양파', '대파', '토마토', '감자'],
+        ['음료', '물', '생수', '커피', '삼다수', '콜라', '사이다', '탄산수', '카누', '스타벅스', '원두', '맥주', '와인']
+      ];
+
       function findBestPlanMatch(name) {
         const clean = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9가-힣]/g, '');
         const target = clean(name);
@@ -737,12 +723,24 @@
           if (target.includes(cand) || cand.includes(target)) {
             const score = Math.min(target.length, cand.length) / Math.max(target.length, cand.length) + 0.5;
             if (score > bestScore) { bestScore = score; bestId = p.id; }
-          } else {
-            let hits = 0;
-            for (const ch of cand) if (target.includes(ch)) hits++;
-            const score = hits / Math.max(cand.length, 1);
-            if (score >= 0.55 && score > bestScore) { bestScore = score; bestId = p.id; }
+            continue;
           }
+          // Check semantic brand/category synonym group
+          let synMatched = false;
+          for (const group of MART_SYNONYMS) {
+            const inTarget = group.some((kw) => target.includes(kw));
+            const inCand = group.some((kw) => cand.includes(kw));
+            if (inTarget && inCand) { synMatched = true; break; }
+          }
+          if (synMatched && 0.75 > bestScore) {
+            bestScore = 0.75;
+            bestId = p.id;
+            continue;
+          }
+          let hits = 0;
+          for (const ch of cand) if (target.includes(ch)) hits++;
+          const score = hits / Math.max(cand.length, 1);
+          if (score >= 0.55 && score > bestScore) { bestScore = score; bestId = p.id; }
         }
         return bestId;
       }
@@ -770,16 +768,24 @@
         box.classList.remove('hidden');
       }
 
-      // --- Smart Korean/English Price Tag Text Parser ---
-      function parsePriceTagText(rawText) {
-        const text = String(rawText || '').replace(/\r/g, '\n');
-        const lines = text.split('\n').map((l) => l.trim()).filter(Boolean);
+      // --- Smart Korean/English Mart Price-Tag OCR Engine (BBox Height + Anti-ItemCode Scoring) ---
+      function parsePriceTagResult(ocrData) {
+        const rawText = typeof ocrData === 'string' ? ocrData : (ocrData?.text || '');
+        const text = String(rawText).replace(/\r/g, '\n');
+        const rawLines = Array.isArray(ocrData?.lines) && ocrData.lines.length
+          ? ocrData.lines.map((l) => ({
+              text: String(l.text || '').trim(),
+              h: l.bbox ? Math.max(1, l.bbox.y1 - l.bbox.y0) : 20,
+              y: l.bbox ? l.bbox.y0 : 0
+            })).filter((l) => l.text)
+          : text.split('\n').map((t, i) => ({ text: t.trim(), h: 20, y: i * 30 })).filter((l) => l.text);
 
-        // Check weight-based price (e.g., 100g당 2,980원 or 1kg 12,000)
+        const maxY = Math.max(1, ...rawLines.map((l) => l.y + l.h));
+        const maxH = Math.max(1, ...rawLines.map((l) => l.h));
+
+        // Detect weight-based pricing & promotions
         const isWeight = /(100g|1kg|g당|\/100g|per\s*100g)/i.test(text);
-        let baseG = /1kg/i.test(text) ? 1000 : 100;
-
-        // Check 1+1 / 2+1 / % discount
+        const baseG = /1kg/i.test(text) ? 1000 : 100;
         let discType = 'none', discVal = 0;
         if (/1\s*\+\s*1/.test(text)) discType = '1+1';
         else if (/2\s*\+\s*1/.test(text)) discType = '2+1';
@@ -788,23 +794,102 @@
           if (pm) { discType = 'pct'; discVal = parseInt(pm[1], 10); }
         }
 
-        // Extract price candidates (ignore years like 2026 or tiny numbers < 100)
-        const nums = [];
-        const matches = text.match(/\d{1,3}(?:,\d{3})+|\d{3,6}/g) || [];
-        for (const m of matches) {
-          const val = parseInt(m.replace(/,/g, ''), 10);
-          if (val >= 100 && val <= 5000000 && val !== 2025 && val !== 2026) nums.push(val);
+        // Score every numeric candidate to separate REAL PRICES (22,990원) from ITEM CODES (661331)
+        const candidates = [];
+        const priceRegex = /(-?\s*\d{1,3}(?:,\d{3})+\s*원?|-?\s*\d{3,7}\s*원?)/g;
+        for (const ln of rawLines) {
+          let m;
+          while ((m = priceRegex.exec(ln.text)) !== null) {
+            const token = m[0].trim();
+            if (token.startsWith('-')) continue; // skip discount delta like -130,000원
+            const hasComma = token.includes(',');
+            const hasWon = token.includes('원');
+            const digits = token.replace(/[^0-9]/g, '');
+            const val = parseInt(digits, 10);
+            if (isNaN(val) || val < 100 || val > 5000000) continue;
+            if (val >= 2020 && val <= 2030 && !hasWon && !hasComma) continue; // year
+
+            // Item-code filter: Costco/Traders 5-7 digit bare code without comma/원, often not ending in 0
+            const endsWithZero = val % 10 === 0;
+            const isBareCode = !hasComma && !hasWon && digits.length >= 5 && (!endsWithZero || ln.y < maxY * 0.25);
+            if (isBareCode) continue;
+
+            let score = 0;
+            if (hasComma) score += 55;
+            if (hasWon) score += 45;
+            if (endsWithZero) score += 25;
+            else score -= 40; // Korean mart prices almost always end in 0
+            score += Math.round((ln.h / maxH) * 65); // Largest font height wins!
+            if (ln.y > maxY * 0.35) score += 15; // Price usually sits mid/bottom
+
+            candidates.push({ val, score });
+          }
         }
-        // Extract BOTH Normal Price and Member/Card Price when 2 distinct prices appear on a price tag
-        const uniqNums = [...new Set(nums)].sort((a, b) => b - a);
-        const price = uniqNums.length ? uniqNums[0] : 0;
-        const memberPrice = uniqNums.length >= 2 && uniqNums[1] < uniqNums[0] ? uniqNums[1] : 0;
 
-        // Pick first line with Korean/English letters as product name
-        let name = lines.find((l) => /[가-힣a-zA-Z]{2,}/.test(l) && !/^(행사|할인|정상가|판매가|회원가|카드가|원|100g)/.test(l)) || lines[0] || '';
-        name = name.replace(/\d{1,3}(?:,\d{3})+원?|\d+원/g, '').trim().slice(0, 26);
+        // Deduplicate by value keeping highest score
+        const bestByVal = new Map();
+        for (const c of candidates) {
+          if (!bestByVal.has(c.val) || bestByVal.get(c.val) < c.score) bestByVal.set(c.val, c.score);
+        }
+        const ranked = Array.from(bestByVal.entries())
+          .map(([val, score]) => ({ val, score }))
+          .filter((x) => x.score >= 20)
+          .sort((a, b) => b.score - a.score);
 
-        return { name, price, memberPrice, isWeight, baseG, discType, discVal };
+        let price = 0, memberPrice = 0;
+        if (ranked.length === 1) {
+          price = ranked[0].val;
+        } else if (ranked.length >= 2) {
+          // If top 2 are both strong price candidates (normal + sale/member price)
+          const top2 = [ranked[0], ranked[1]].filter((x) => x.score >= ranked[0].score - 35);
+          if (top2.length === 2) {
+            price = Math.max(top2[0].val, top2[1].val);
+            memberPrice = Math.min(top2[0].val, top2[1].val);
+          } else {
+            price = ranked[0].val;
+          }
+        }
+
+        // Multi-line Product Name Extraction: pick upper, non-code, non-bullet, Korean-preferred title lines
+        const titleLines = [];
+        for (const ln of rawLines) {
+          const t = ln.text.replace(/[|_*+]/g, ' ').replace(/\s+/g, ' ').trim();
+          if (!t || t.length < 2) continue;
+          if (/^\d{4,8}$/.test(t.replace(/\s/g, ''))) continue; // skip item codes like 661331
+          if (/^[▶▷•\-·※]/.test(t)) continue; // skip bullet specs
+          if (/(사용\s*가능|사용\s*금지|구성|전자레인지|식기세척기|행사|할인|정상가|판매가|회원가|카드가|100g당)/.test(t)) continue;
+          if (/^\d{1,3}(?:,\d{3})+\s*원?$/.test(t)) continue; // pure price line
+          if (ln.y > maxY * 0.65 && titleLines.length > 0) continue; // ignore bottom notes
+          if (/[가-힣]/.test(t) || /^[A-Z]{2,6}$/.test(t) || (titleLines.length > 0 && /^\d+[pP개입매봉팩병캔]$/.test(t))) {
+            const cleaned = t.replace(/\d{1,3}(?:,\d{3})+\s*원?|\d+원/g, '').trim();
+            if (cleaned) titleLines.push(cleaned);
+            if (titleLines.length >= 3) break;
+          }
+        }
+        let name = titleLines.join(' ').trim();
+        if (!name) {
+          const fallback = rawLines.find((l) => /[가-힣a-zA-Z]{2,}/.test(l.text) && !/^\d{5,8}/.test(l.text));
+          name = fallback ? fallback.text.replace(/\d{1,3}(?:,\d{3})+\s*원?|\d+원/g, '').trim() : '';
+        }
+        name = name.slice(0, 32);
+
+        // Detect Costco & Traders Special Deal Signals (*, +, 70원 clearance, 00/50원 markdown, card deal)
+        const badges = [];
+        const topLines = rawLines.filter((l) => l.y < maxY * 0.35).map((l) => l.text).join(' ');
+        if (/\*/.test(topLines)) badges.push({ label: '⭐ 단종예정(재입고X)', cls: 'bg-rose-100 text-rose-800 border-rose-300' });
+        else if (/\d{5,7}\s*\+/.test(topLines)) badges.push({ label: '➕ 재입고 미정', cls: 'bg-amber-100 text-amber-900 border-amber-300' });
+
+        const effPrice = memberPrice > 0 ? memberPrice : price;
+        if (effPrice >= 1000) {
+          const last2 = effPrice % 100;
+          if (last2 === 70) badges.push({ label: '🔥 70원 본사특가', cls: 'bg-red-600 text-white border-red-700' });
+          else if (last2 === 0 || last2 === 50) badges.push({ label: '🏷️ 매장 단독특가', cls: 'bg-orange-600 text-white border-orange-700' });
+        }
+        if (memberPrice > 0 || /(삼성카드|신세계포인트|할인행사|회원가)/.test(text)) {
+          badges.push({ label: '💳 행사/회원특가', cls: 'bg-emerald-100 text-emerald-800 border-emerald-300' });
+        }
+
+        return { name, price, memberPrice, isWeight, baseG, discType, discVal, badges };
       }
 
       // --- Render UI ---
@@ -839,7 +924,6 @@
         } else { mh.classList.add('hidden'); }
 
         $('btnSoundToggle').textContent = state.soundOn ? '🔊' : '🔇';
-        $('adBanner').classList.toggle('hidden', state.isPro);
 
         // Cart nav badge
         $('navCartBadge').textContent = state.cart.length;
@@ -875,18 +959,21 @@
             statusHtml = `<span class="text-[11px] text-emerald-700 font-bold num-tabular">카트 담김 ${fmtWon(matchedSum)} ${deltaText}</span>`;
           }
           return `
-            <div class="bg-white border ${cartMatch ? 'border-emerald-300 bg-emerald-50/40' : 'border-slate-200'} rounded-xl px-3 py-2.5 flex items-center justify-between gap-2">
-              <div class="min-w-0">
-                <div class="flex items-center gap-1.5">
-                  <span class="text-xs">${cartMatch ? '✅' : '⬜'}</span>
-                  <span class="text-xs font-bold ${cartMatch ? 'line-through text-slate-500' : 'text-slate-900'} truncate">${escapeHtml(p.name)}</span>
+            <div class="bg-white border-2 ${cartMatch ? 'border-emerald-300 bg-emerald-50/40' : 'border-orange-200 hover:border-[#F97316]'} rounded-2xl p-2 flex items-center justify-between gap-2 shadow-2xs transition">
+              <button type="button" data-quickscan="${p.id}" class="flex-1 text-left px-2 py-1.5 rounded-xl flex items-center justify-between gap-2 min-w-0">
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5">
+                    <span class="text-sm">${cartMatch ? '✅' : '🎯'}</span>
+                    <span class="text-sm font-extrabold ${cartMatch ? 'text-emerald-800' : 'text-slate-900'} truncate">${escapeHtml(p.name)}</span>
+                  </div>
+                  <div class="pl-6 mt-0.5">${statusHtml}</div>
                 </div>
-                <div class="pl-5 mt-0.5">${statusHtml}</div>
-              </div>
-              <div class="flex items-center gap-1 shrink-0">
-                ${!cartMatch ? `<button type="button" data-quickscan="${p.id}" class="px-2 py-1 rounded-lg bg-orange-50 text-[#EA580C] text-[10px] font-bold">담기</button>` : ''}
-                <button type="button" data-rmplan="${p.id}" class="px-1.5 py-1 text-slate-400 hover:text-rose-600 text-xs">✕</button>
-              </div>
+                <span class="px-2.5 py-1.5 rounded-xl ${cartMatch ? 'bg-emerald-100 text-emerald-800' : 'mart-blue text-white'} text-[11px] font-extrabold shrink-0 flex items-center gap-1 shadow-xs">
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h2l1.5-2h7L17 7h2a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><circle cx="12" cy="13" r="3.5"/></svg>
+                  <span>${cartMatch ? '추가찍기' : '촬영'}</span>
+                </span>
+              </button>
+              <button type="button" data-rmplan="${p.id}" class="px-2 py-2 text-slate-400 hover:text-rose-600 text-xs shrink-0" title="삭제">✕</button>
             </div>
           `;
         }).join('');
@@ -907,9 +994,10 @@
           return;
         }
         box.innerHTML = state.cart.map((item) => {
+          const linkedPlan = item.planId ? state.plans.find((p) => p.id === item.planId) : null;
           const tag = item.planId
-            ? `<span class="px-1.5 py-0.5 rounded bg-orange-50 text-[#EA580C] text-[9px] font-bold">계획 구매</span>`
-            : `<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[9px] font-bold">예정 외</span>`;
+            ? `<span class="px-1.5 py-0.5 rounded bg-orange-100 text-[#C2410C] text-[10px] font-extrabold">🎯 ${escapeHtml(linkedPlan ? linkedPlan.name : '계획 구매')}</span>`
+            : `<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold">예정 외</span>`;
           const subDesc = item.isWeight
             ? `${item.baseG}g당 ${fmtWon(item.basePrice)} × ${item.actualG}g`
             : `${fmtWon(item.unitPrice)} × ${item.qty}개`;
@@ -920,7 +1008,7 @@
             <div class="bg-white border border-slate-200 rounded-xl p-3 flex items-center justify-between gap-2 shadow-2xs">
               <div class="min-w-0">
                 <div class="flex items-center gap-1.5 flex-wrap">
-                  ${tag} ${discBadge}
+                  ${tag} ${discBadge} ${(item.badges || []).map((b) => `<span class="px-1.5 py-0.5 rounded border text-[9px] font-bold ${b.cls}">${escapeHtml(b.label)}</span>`).join(' ')}
                   <span class="text-xs font-extrabold text-slate-900 truncate">${escapeHtml(item.name)}</span>
                 </div>
                 <div class="text-[11px] text-slate-500 mt-1 num-tabular">${subDesc}</div>
@@ -1099,7 +1187,7 @@
         const qs = e.target.closest('[data-quickscan]');
         if (qs) {
           const p = state.plans.find((x) => x.id === qs.getAttribute('data-quickscan'));
-          if (p) openScanModal({ name: p.name, price: p.estPrice, matchId: p.id });
+          if (p) openScanModal({ name: '', price: '', matchId: p.id, lockPlan: true, autoCam: true });
         }
       });
 
@@ -1226,7 +1314,27 @@
         });
       });
 
+      function updateTargetBanner(planId) {
+        const banner = $('scanTargetBanner');
+        const p = planId ? state.plans.find((x) => x.id === planId) : null;
+        if (p) {
+          banner.textContent = `🎯 선택된 품목: ${p.name}`;
+          banner.className = 'mt-1 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-[#F97316] text-white';
+        } else {
+          banner.textContent = '⚡ 예정 외 구매 (리스트 없음)';
+          banner.className = 'mt-1 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-amber-100 text-amber-900';
+        }
+      }
+
+      $('scanMatchSelect').addEventListener('change', (e) => {
+        activeLockedPlanId = e.target.value || '';
+        updateTargetBanner(activeLockedPlanId);
+      });
+
       function openScanModal(prefill) {
+        if (prefill && typeof prefill.lockPlan === 'boolean') {
+          activeLockedPlanId = prefill.lockPlan ? (prefill.matchId || '') : '';
+        }
         $('scanName').value = prefill?.name || '';
         $('scanPrice').value = prefill?.price || '';
         $('scanMemberPrice').value = prefill?.memberPrice || '';
@@ -1237,13 +1345,24 @@
         syncDiscChips(prefill?.discType || 'none');
         $('scanDiscVal').value = prefill?.discVal || 0;
         setScanMode(prefill?.isWeight ? 'weight' : 'unit');
-        const autoMatch = prefill?.matchId || findBestPlanMatch(prefill?.name || '');
-        populateMatchSelect(autoMatch);
+        currentScanBadges = Array.isArray(prefill?.badges) ? prefill.badges : [];
+        const badgeBox = $('dealBadgesBox');
+        if (currentScanBadges.length) {
+          badgeBox.innerHTML = currentScanBadges.map((b) => `<span class="px-2 py-0.5 rounded-full border text-[10px] font-extrabold ${b.cls}">${escapeHtml(b.label)}</span>`).join('');
+          badgeBox.classList.remove('hidden');
+        } else {
+          badgeBox.innerHTML = '';
+          badgeBox.classList.add('hidden');
+        }
+        const resolvedPlanId = activeLockedPlanId || prefill?.matchId || '';
+        populateMatchSelect(resolvedPlanId);
+        updateTargetBanner(resolvedPlanId);
         updateScanPreview();
         $('scanModal').classList.remove('hidden');
+        if (prefill?.autoCam) startLiveCameraSilent();
       }
 
-      $('btnOpenScanner').addEventListener('click', () => openScanModal(null));
+      $('btnOpenScanner').addEventListener('click', () => openScanModal({ lockPlan: false, matchId: '', autoCam: true }));
             let liveStream = null;
 
       function stopLiveCamera() {
@@ -1263,9 +1382,21 @@
 
       $('btnStopLiveCam').addEventListener('click', stopLiveCamera);
 
+      async function startLiveCameraSilent() {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
+        try {
+          stopLiveCamera();
+          liveStream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { ideal: 'environment' } },
+            audio: false
+          });
+          $('liveCamVideo').srcObject = liveStream;
+          $('liveCamWrap').classList.remove('hidden');
+        } catch (err) {}
+      }
+
       $('btnStartLiveCam').addEventListener('click', async () => {
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-          showToast('이 환경에서는 실시간 카메라가 지원되지 않아 사진/앨범을 이용해 주세요.');
           $('ocrFileInput').click();
           return;
         }
@@ -1278,7 +1409,6 @@
           $('liveCamVideo').srcObject = liveStream;
           $('liveCamWrap').classList.remove('hidden');
         } catch (err) {
-          showToast('카메라 권한이 없거나 미리보기 환경입니다. 사진/앨범으로 전환합니다.');
           $('ocrFileInput').click();
         }
       });
@@ -1296,7 +1426,7 @@
         if (blob) await runOcrOnBlob(blob);
       });
 
-      // Real Image Preprocessing + Tesseract.js Free OCR
+      // High-Accuracy Korean Price-Tag Preprocessor (Upscale + Adaptive Contrast Stretch)
       async function preprocessImageForOcr(file) {
         const imgUrl = URL.createObjectURL(file);
         try {
@@ -1306,22 +1436,41 @@
             el.onerror = rej;
             el.src = imgUrl;
           });
-          const maxW = 1400;
-          const scale = img.naturalWidth > maxW ? maxW / img.naturalWidth : 1;
+          // Upscale small captures so Korean characters are >= 32px tall for Tesseract
+          let scale = 1;
+          if (img.naturalWidth < 1100) scale = Math.min(2.5, 1400 / Math.max(1, img.naturalWidth));
+          else if (img.naturalWidth > 1800) scale = 1800 / img.naturalWidth;
+
           const c = document.createElement('canvas');
           c.width = Math.round(img.naturalWidth * scale);
           c.height = Math.round(img.naturalHeight * scale);
           const ctx = c.getContext('2d');
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = 'high';
           ctx.drawImage(img, 0, 0, c.width, c.height);
-          // Grayscale + high-contrast boost for price tags
-          const data = ctx.getImageData(0, 0, c.width, c.height);
-          const d = data.data;
-          for (let i = 0; i < d.length; i += 4) {
-            let g = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
-            g = g > 145 ? 255 : g < 95 ? 0 : g;
-            d[i] = d[i + 1] = d[i + 2] = g;
+
+          const imgData = ctx.getImageData(0, 0, c.width, c.height);
+          const d = imgData.data;
+          const hist = new Uint32Array(256);
+          const gray = new Uint8Array(c.width * c.height);
+          for (let i = 0, p = 0; i < d.length; i += 4, p++) {
+            const g = Math.round(0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]);
+            gray[p] = g;
+            hist[g]++;
           }
-          ctx.putImageData(data, 0, 0);
+          // Adaptive 4%..88% percentile contrast stretch (handles shadowed/warm mart lighting without breaking Korean strokes)
+          const totalPx = gray.length;
+          let acc = 0, lo = 0, hi = 255;
+          for (let i = 0; i < 256; i++) { acc += hist[i]; if (acc >= totalPx * 0.04) { lo = i; break; } }
+          acc = 0;
+          for (let i = 0; i < 256; i++) { acc += hist[i]; if (acc >= totalPx * 0.88) { hi = i; break; } }
+          const span = Math.max(20, hi - lo);
+          for (let i = 0, p = 0; i < d.length; i += 4, p++) {
+            let v = Math.round(((gray[p] - lo) / span) * 255);
+            v = v < 0 ? 0 : v > 255 ? 255 : v;
+            d[i] = d[i + 1] = d[i + 2] = v;
+          }
+          ctx.putImageData(imgData, 0, 0);
           const dataUrl = c.toDataURL('image/png');
           c.width = 0; c.height = 0;
           return dataUrl;
@@ -1350,8 +1499,8 @@
             });
           }
           const result = await window._martOcrWorker.recognize(processedUrl);
-          const parsed = parsePriceTagText(result.data.text);
-          openScanModal(parsed);
+          const parsed = parsePriceTagResult(result.data);
+          openScanModal({ ...parsed, matchId: activeLockedPlanId });
           if ($('chkQuickScan').checked && parsed.name && parsed.price > 0) { $('btnAddToCart').click(); } else { showToast('가격표 OCR 인식 완료! 숫자를 확인해 주세요.'); }
         } catch (err) {
           console.error(err);
@@ -1393,6 +1542,7 @@
           planId: $('scanMatchSelect').value || '',
           memberPrice,
           memberFinal: memberTotals.finalTotal,
+          badges: [...currentScanBadges],
           ...cfg,
           ...totals
         });
@@ -1483,15 +1633,7 @@
         renderAll();
       });
 
-      $('btnProModal').addEventListener('click', () => $('proModal').classList.remove('hidden'));
-      $('btnAdUpgrade').addEventListener('click', () => $('proModal').classList.remove('hidden'));
-      $('btnClosePro').addEventListener('click', () => $('proModal').classList.add('hidden'));
-      $('btnActivateDemoPro').addEventListener('click', () => {
-        state.isPro = !state.isPro;
-        $('proModal').classList.add('hidden');
-        showToast(state.isPro ? 'PRO 체험 활성화 (광고 숨김)' : '무료 모드로 전환');
-        renderAll();
-      });
+
 
       function applyScanPosition(pos) {
         state.scanPos = pos;
