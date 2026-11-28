@@ -1,0 +1,15 @@
+{
+  "appId": "com.goodmarthabit.app",
+  "appName": "좋은마트습관",
+  "webDir": "www",
+  "bundledWebRuntime": false,
+  "server": {
+    "androidScheme": "https"
+  },
+  "plugins": {
+    "StatusBar": {
+      "backgroundColor": "#F97316",
+      "style": "LIGHT"
+    }
+  }
+}

@@ -1,0 +1,1617 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#F97316" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icon-512.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <title>좋은마트습관 — 스마트 마트 장보기 &amp; OCR 예산 코치</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+      background-color: #fffaf5;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .mart-blue { background-color: #F97316; }
+    .mart-red { background-color: #EA580C; }
+    .mart-yellow { background-color: #FDE047; }
+    .price-tag {
+      background: linear-gradient(135deg, #fffaf5 0%, #ffedd5 100%);
+      border-left: 4px solid #F97316;
+    }
+    .num-tabular { font-variant-numeric: tabular-nums; }
+    ::-webkit-scrollbar { width: 4px; height: 4px; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+  </style>
+</head>
+<body class="text-slate-900 min-h-screen flex justify-center bg-[#ffedd5]">
+  <!-- Mobile-First App Shell -->
+  <div class="w-full max-w-md md:max-w-4xl lg:max-w-5xl bg-[#fffcf9] min-h-screen flex flex-col shadow-2xl relative pb-24 transition-all duration-300">
+    <!-- Top Warehouse Mart Header (Costco/Walmart Inspired) -->
+    <header class="mart-blue text-white sticky top-0 z-30 shadow-md">
+      <div class="px-4 pt-3 pb-2.5 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <div class="w-8 h-8 rounded-lg mart-yellow text-slate-950 font-extrabold text-sm flex items-center justify-center shadow-sm">
+            M
+          </div>
+          <div>
+            <div class="flex items-center gap-1.5">
+              <h1 class="font-extrabold text-base tracking-tight leading-none">좋은마트습관</h1>
+              <span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold bg-white/20 text-[#FEF08A] tracking-wide">MART</span>
+              <span class="hidden md:inline-block px-1.5 py-0.5 rounded text-[9px] font-extrabold bg-white text-[#EA580C] tracking-wide">50:50 FOLD</span>
+            </div>
+            <p class="text-[10px] text-orange-100 mt-0.5">OCR 가격표 스캔 · 예산·할인 자동 계산</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-1 shrink-0">
+          <!-- Scan Button Position Switcher: Left (Default) / Center / Right -->
+          <div class="inline-flex rounded-lg bg-black/15 p-0.5 text-[10px] font-bold" title="촬영 버튼 위치 (좌/중/우)">
+            <button type="button" data-scanpos="left" class="scanpos-btn px-1.5 py-1 rounded bg-white text-[#EA580C]">좌</button>
+            <button type="button" data-scanpos="center" class="scanpos-btn px-1.5 py-1 rounded text-orange-100">중</button>
+            <button type="button" data-scanpos="right" class="scanpos-btn px-1.5 py-1 rounded text-orange-100">우</button>
+          </div>
+          <button id="btnSoundToggle" type="button" title="사운드/진동 켜기/끄기" class="px-1.5 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-xs font-bold transition">
+            🔊
+          </button>
+          <button id="btnUnitCompare" type="button" class="px-2 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-[10px] font-bold transition">
+            단가
+          </button>
+          <button id="btnProModal" type="button" class="px-2 py-1 rounded-lg mart-yellow text-slate-950 text-[10px] font-extrabold shadow-sm">
+            PRO
+          </button>
+        </div>
+      </div>
+
+      <!-- Live Budget Bar (Bright Yellow Highlight) -->
+      <div class="bg-[#FEF9C3] text-slate-900 px-4 py-2.5 border-t border-amber-200">
+        <div class="flex items-end justify-between gap-2">
+          <div>
+            <div class="text-[10px] text-amber-950/80 font-bold">현재 카트 예상 결제액 (할인 반영)</div>
+            <div class="flex items-baseline gap-2">
+              <span id="hdrCartTotal" class="text-xl font-extrabold num-tabular text-slate-950">0원</span>
+              <span id="hdrDeltaBadge" class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-600 text-white num-tabular">예산 내</span>
+            </div>
+          </div>
+          <div class="text-right">
+            <div class="text-[10px] text-amber-950/80 font-semibold">목표 예산</div>
+            <button id="btnEditBudget" type="button" class="text-xs font-extrabold text-[#C2410C] underline decoration-dotted num-tabular">
+              <span id="hdrBudgetVal">50,000원</span>
+            </button>
+          </div>
+        </div>
+        <div class="w-full h-2 bg-amber-900/10 rounded-full overflow-hidden mt-2">
+          <div id="hdrBudgetBar" class="h-full bg-[#EA580C] transition-all duration-300" style="width: 0%"></div>
+        </div>
+        <div class="flex justify-between text-[10px] text-amber-950/80 font-semibold mt-1 num-tabular">
+          <span id="hdrMatchStats">장보기 리스트 0/0 완료</span>
+          <span id="hdrImpulseStats">예정 외 0건</span>
+        </div>
+        <div id="hdrMemberHint" class="hidden mt-1 text-[10px] font-extrabold text-[#C2410C] bg-white/70 rounded px-2 py-0.5 num-tabular"></div><div class="hidden">
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Content Views -->
+    <main class="flex-1 px-3 md:px-5 py-3.5 md:grid md:grid-cols-2 md:gap-6 md:items-start space-y-3.5 md:space-y-0">
+      <!-- Left 50% Screen (Foldable Hinge Left: List & Calendar) -->
+      <div class="min-w-0 space-y-3.5">
+      <!-- VIEW 1: Shopping List (Plan before going to mart) -->
+      <section id="view-list" class="app-view space-y-3">
+        <!-- Quick Add Form -->
+        <div class="bg-white rounded-xl border border-slate-200 p-3 shadow-xs space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h2 class="text-xs font-extrabold text-slate-800 uppercase tracking-wide">장보기 체크리스트 작성</h2>
+            <button id="btnLoadMartSample" type="button" class="text-[11px] font-bold text-[#EA580C] hover:underline">샘플 리스트 채우기</button>
+          </div>
+          <div class="grid grid-cols-12 gap-1.5">
+            <input id="planName" type="text" placeholder="품목명 (예: 삼겹살)" class="col-span-6 rounded-lg border border-slate-300 px-2 py-2 text-xs min-w-0 focus:outline-none focus:ring-2 focus:ring-[#F97316]" />
+            <input id="planPrice" type="number" min="0" step="100" placeholder="예상가" class="col-span-4 rounded-lg border border-slate-300 px-2 py-2 text-xs min-w-0 num-tabular focus:outline-none focus:ring-2 focus:ring-[#F97316]" />
+            <button id="btnAddPlan" type="button" class="col-span-2 rounded-lg mart-blue text-white text-xs font-bold hover:opacity-90">추가</button>
+          </div>
+          <!-- Frequent Items 3-Second Quick Chips -->
+          <div class="pt-1 border-t border-orange-100">
+            <div class="text-[10px] font-bold text-slate-400 mb-1">자주 사는 단골 품목 (터치로 3초 추가)</div>
+            <div id="frequentChips" class="flex flex-wrap gap-1"></div>
+          </div>
+        </div>
+
+        <!-- Planned Items List -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between px-1">
+            <span class="text-xs font-bold text-slate-600">살 목록 (<span id="planCount" class="num-tabular">0</span>)</span>
+            <span class="text-[11px] text-slate-500 num-tabular">예상 합계: <strong id="planTotalEst" class="text-slate-800">0원</strong></span>
+          </div>
+          <div id="planListContainer" class="space-y-2"></div>
+        </div>
+
+        <!-- Free-Tier Ad Slot (Removable in PRO) -->
+        <div id="adBanner" class="bg-white border border-dashed border-slate-300 rounded-xl p-2.5 flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="px-1.5 py-0.5 rounded bg-[#ffedd5] text-slate-600 text-[9px] font-bold shrink-0">AD</span>
+            <span class="text-[11px] text-slate-500 truncate">이번 주 대형마트 전단 특가 · 광고 제거는 PRO에서</span>
+          </div>
+          <button id="btnAdUpgrade" type="button" class="text-[10px] font-bold text-[#EA580C] shrink-0">제거</button>
+        </div>
+      </section>
+
+      <!-- VIEW 3: Monthly Calendar & Spending Habit Report -->
+      <section id="view-calendar" class="app-view hidden space-y-3">
+        <!-- Month Switcher & Habit KPI -->
+        <div class="bg-white rounded-xl border border-slate-200 p-3.5 space-y-3 shadow-xs">
+          <div class="flex items-center justify-between">
+            <button id="btnPrevMonth" type="button" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-[#ffedd5] text-xs font-bold">◀</button>
+            <h2 id="calMonthLabel" class="text-sm font-extrabold text-slate-900 num-tabular">2026년 11월</h2>
+            <button id="btnNextMonth" type="button" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-[#ffedd5] text-xs font-bold">▶</button>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <div class="bg-orange-50 border border-orange-200 rounded-lg p-2.5">
+              <div class="text-[10px] font-semibold text-[#C2410C]">이번 달 총 마트 지출</div>
+              <div id="calMonthTotal" class="text-base font-extrabold text-slate-900 num-tabular mt-0.5">0원</div>
+            </div>
+            <div class="bg-emerald-50 border border-emerald-100 rounded-lg p-2.5">
+              <div class="text-[10px] font-semibold text-emerald-700">계획 소비 달성률</div>
+              <div id="calPlanRatio" class="text-base font-extrabold text-emerald-700 num-tabular mt-0.5">100%</div>
+            </div>
+          </div>
+
+          <!-- Calendar Grid -->
+          <div class="grid grid-cols-7 gap-1 text-center text-[10px] font-bold text-slate-400">
+            <span class="text-rose-500">일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span class="text-blue-500">토</span>
+          </div>
+          <div id="calGrid" class="grid grid-cols-7 gap-1"></div>
+        </div>
+
+        <!-- Selected Day History -->
+        <div class="bg-white rounded-xl border border-slate-200 p-3.5 space-y-2 shadow-xs">
+          <h3 id="calSelectedDateTitle" class="text-xs font-extrabold text-slate-800">날짜를 선택해 구매 내역을 확인하세요</h3>
+          <div id="calDayDetails" class="space-y-2 text-xs text-slate-600"></div>
+        </div>
+      </section>
+      </div>
+      <!-- Right Column (Foldable Split Screen: Always-Visible Live Cart on md+) -->
+      <section id="view-cart" class="app-view hidden md:block min-w-0 md:sticky md:top-36 space-y-3 md:bg-orange-50/70 md:p-4 md:rounded-2xl md:border md:border-orange-200 transition-all">
+        <!-- Cart Items -->
+        <div class="flex items-center justify-between px-1">
+          <h2 class="text-xs font-extrabold text-slate-800 uppercase tracking-wide">카트에 담긴 상품 (<span id="cartCount" class="num-tabular">0</span>)</h2>
+          <button id="btnClearCart" type="button" class="text-[11px] text-slate-400 hover:text-rose-600 font-semibold hidden">카트 비우기</button>
+        </div>
+
+        <div id="cartListContainer" class="space-y-2"></div>
+
+        <!-- Cart-Wide Discounts (Card, Employee, Coupon) -->
+        <div class="bg-white rounded-xl border border-slate-200 p-3.5 space-y-3 shadow-xs">
+          <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+            <h3 class="text-xs font-extrabold text-slate-800">장바구니 추가 할인 (카드 · 직원 · 쿠폰)</h3>
+            <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-50 text-[#C2410C]">2단계 적용</span>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2 text-xs">
+            <div>
+              <label class="block text-[10px] font-semibold text-slate-500 mb-1">직원 / 멤버십 할인 (%)</label>
+              <input id="cartDiscPct" type="number" min="0" max="90" value="0" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs num-tabular" />
+            </div>
+            <div>
+              <label class="block text-[10px] font-semibold text-slate-500 mb-1">장바구니 쿠폰 할인 (원)</label>
+              <input id="cartDiscWon" type="number" min="0" step="500" value="0" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs num-tabular" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2 text-xs">
+            <div>
+              <label class="block text-[10px] font-semibold text-slate-500 mb-1">카드사 행사 기준액 (원 이상)</label>
+              <input id="cardMinSpend" type="number" min="0" step="10000" value="50000" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs num-tabular" />
+            </div>
+            <div>
+              <label class="block text-[10px] font-semibold text-slate-500 mb-1">카드사 즉시 할인액 (원)</label>
+              <input id="cardDiscWon" type="number" min="0" step="1000" value="0" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs num-tabular" />
+            </div>
+          </div>
+
+          <!-- Receipt Summary Box -->
+          <div class="bg-[#fffcf9] rounded-lg p-3 border border-slate-200 space-y-1 text-xs num-tabular">
+            <div class="flex justify-between text-slate-600">
+              <span>상품 정상가 합계</span>
+              <span id="sumRaw">0원</span>
+            </div>
+            <div class="flex justify-between text-[#C2410C] font-semibold">
+              <span>품목 할인 (1+1 · % · 쿠폰)</span>
+              <span id="sumItemDisc">-0원</span>
+            </div>
+            <div class="flex justify-between text-[#EA580C] font-semibold">
+              <span>장바구니·카드·직원 할인</span>
+              <span id="sumCartDisc">-0원</span>
+            </div>
+            <div class="flex justify-between text-sm font-extrabold text-slate-900 border-t border-slate-300 pt-1.5 mt-1">
+              <span>최종 예상 결제액</span>
+              <span id="sumFinal">0원</span>
+            </div>
+          </div>
+
+          <button id="btnOpenCheckout" type="button" class="w-full py-3 rounded-xl mart-red hover:opacity-95 text-white text-sm font-extrabold shadow-sm transition disabled:opacity-40" disabled>
+            계산 완료 &amp; 캘린더에 기록하기
+          </button>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Bottom Navigation (Configurable Left / Center / Right Scan Button — Default: Bottom-Left) -->
+    <nav id="bottomNav" class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md md:max-w-4xl lg:max-w-5xl bg-white border-t border-orange-200 px-2.5 py-1.5 flex items-center justify-between gap-1 z-30 shadow-[0_-4px_12px_rgba(0,0,0,0.06)]">
+      <!-- Scan Button (order controlled by scanPos: left=1, center=2, right=4) -->
+      <button id="btnOpenScanner" type="button" class="order-1 px-3.5 py-2.5 rounded-2xl mart-blue text-white shadow-md flex items-center gap-1.5 active:scale-95 transition shrink-0">
+        <span class="text-base leading-none">📷</span>
+        <span class="text-xs font-extrabold whitespace-nowrap">가격표 스캔</span>
+      </button>
+
+      <button type="button" data-view="list" class="nav-btn order-2 flex flex-col items-center gap-0.5 px-2.5 py-1 text-[#EA580C] font-bold">
+        <span class="text-base leading-none">📋</span>
+        <span class="text-[10px]">리스트</span>
+      </button>
+
+      <button type="button" data-view="cart" class="nav-btn order-3 flex flex-col items-center gap-0.5 px-2.5 py-1 text-slate-400 font-semibold relative">
+        <span class="text-base leading-none">🛒</span>
+        <span class="text-[10px]">내 카트</span>
+        <span id="navCartBadge" class="hidden absolute top-0 right-0.5 px-1.5 py-0.2 rounded-full mart-red text-white text-[9px] font-bold num-tabular">0</span>
+      </button>
+
+      <button type="button" data-view="calendar" class="nav-btn order-4 flex flex-col items-center gap-0.5 px-2.5 py-1 text-slate-400 font-semibold">
+        <span class="text-base leading-none">📅</span>
+        <span class="text-[10px]">캘린더</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- MODAL 1: One-Handed Bottom-Sheet Camera OCR Scanner -->
+  <div id="scanModal" class="fixed inset-0 z-50 hidden bg-slate-950/70 flex items-end justify-center p-0 sm:p-4">
+    <div class="bg-white w-full max-w-md rounded-t-2xl sm:rounded-2xl max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
+      <!-- Compact Header -->
+      <div class="px-4 py-3 flex items-center justify-between border-b border-orange-100 shrink-0">
+        <div>
+          <h3 class="text-sm font-extrabold text-slate-900">가격표 스캔 &amp; 카트 담기</h3>
+          <p class="text-[11px] text-slate-500">기본 개당 가격 · 하단 엄지 버튼으로 한 손 조작</p>
+        </div>
+        <button id="btnCloseScan" type="button" class="text-slate-400 hover:text-slate-800 text-base font-bold px-2">✕</button>
+      </div>
+
+      <!-- Scrollable Middle Content -->
+      <div class="p-4 space-y-3 overflow-y-auto flex-1">
+        <!-- Live Camera Viewfinder (hidden until opened) -->
+        <div id="liveCamWrap" class="hidden relative rounded-xl overflow-hidden bg-slate-900 border-2 border-[#F97316]">
+          <video id="liveCamVideo" autoplay playsinline muted class="w-full h-44 object-cover"></video>
+          <div class="absolute inset-0 pointer-events-none flex items-center justify-center">
+            <div class="w-4/5 h-16 border-2 border-dashed border-amber-300 rounded-lg bg-amber-300/10 flex items-end justify-center pb-1">
+              <span class="text-[10px] font-bold text-amber-200 bg-slate-900/70 px-2 py-0.5 rounded">가격표를 맞춰주세요</span>
+            </div>
+          </div>
+          <div class="p-2 bg-slate-900 flex gap-2">
+            <button id="btnSnapLiveCam" type="button" class="flex-1 py-2.5 rounded-xl mart-blue text-white text-xs font-extrabold">📸 지금 촬영 &amp; OCR</button>
+            <button id="btnStopLiveCam" type="button" class="px-3 py-2.5 rounded-xl bg-slate-700 text-slate-200 text-xs font-bold">닫기</button>
+          </div>
+        </div>
+
+        <!-- OCR Progress -->
+        <div id="ocrProgressBox" class="hidden bg-orange-50 border border-orange-200 rounded-xl p-2.5 text-xs text-[#9A3412] font-semibold flex items-center justify-between">
+          <span id="ocrStatusText">이미지 대비 보정 및 OCR 인식 중...</span>
+          <span id="ocrPct" class="num-tabular font-bold">0%</span>
+        </div>
+
+        <!-- Past Price Alert -->
+        <div id="pastPriceAlert" class="hidden bg-amber-50 border border-amber-300 rounded-xl px-3 py-2 text-[11px] font-bold text-amber-900"></div>
+
+        <!-- Editable Extracted Fields -->
+        <div class="space-y-2.5 price-tag rounded-xl p-3">
+          <div class="grid grid-cols-12 gap-2">
+            <div class="col-span-7">
+              <label class="block text-[10px] font-bold text-slate-600 mb-0.5">상품명</label>
+              <input id="scanName" type="text" placeholder="예: 한돈 삼겹살" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-bold" />
+            </div>
+            <div class="col-span-5">
+              <label class="block text-[10px] font-bold text-slate-600 mb-0.5">리스트 매칭</label>
+              <select id="scanMatchSelect" class="w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-[11px] font-semibold">
+                <option value="">예정 외 (충동)</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Default: 개당 가격 / Optional: g당 가격 -->
+          <div class="flex items-center gap-2 pt-0.5">
+            <button id="modeUnitBtn" type="button" class="flex-1 py-1.5 rounded-lg bg-slate-900 text-white text-[11px] font-bold">개당 가격 (기본)</button>
+            <button id="modeWeightBtn" type="button" class="flex-1 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-600 text-[11px] font-bold">야채/고기 g당</button>
+          </div>
+
+          <!-- Unit Mode Inputs (Normal Price + Optional Member/Card Price + Qty) -->
+          <div id="unitInputs" class="grid grid-cols-12 gap-1.5">
+            <div class="col-span-5">
+              <label class="block text-[10px] font-bold text-slate-600 mb-0.5">일반가 (원)</label>
+              <input id="scanPrice" type="number" min="0" step="10" placeholder="0" class="w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm font-extrabold num-tabular" />
+            </div>
+            <div class="col-span-5">
+              <label class="block text-[10px] font-bold text-[#C2410C] mb-0.5">회원/카드가 (선택)</label>
+              <input id="scanMemberPrice" type="number" min="0" step="10" placeholder="없으면 비움" class="w-full rounded-lg border border-orange-300 bg-orange-50/40 px-2 py-1.5 text-sm font-extrabold num-tabular text-[#C2410C]" />
+            </div>
+            <div class="col-span-2">
+              <label class="block text-[10px] font-bold text-slate-600 mb-0.5">수량</label>
+              <input id="scanQty" type="number" min="1" value="1" class="w-full rounded-lg border border-slate-300 bg-white px-1.5 py-1.5 text-sm font-extrabold num-tabular text-center" />
+            </div>
+          </div>
+
+          <!-- Weight Mode Inputs -->
+          <div id="weightInputs" class="hidden space-y-2">
+            <div class="grid grid-cols-3 gap-1.5">
+              <div>
+                <label class="block text-[10px] font-bold text-slate-600 mb-0.5">기준 (g)</label>
+                <input id="scanBaseG" type="number" min="1" value="100" class="w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-bold num-tabular" />
+              </div>
+              <div>
+                <label class="block text-[10px] font-bold text-slate-600 mb-0.5">기준 가격(원)</label>
+                <input id="scanBasePrice" type="number" min="0" placeholder="2980" class="w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-bold num-tabular" />
+              </div>
+              <div>
+                <label class="block text-[10px] font-bold text-slate-600 mb-0.5">담을 무게(g)</label>
+                <input id="scanActualG" type="number" min="1" value="600" class="w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-bold num-tabular" />
+              </div>
+            </div>
+            <div class="flex gap-1">
+              <button type="button" data-presetg="300" class="flex-1 py-1 rounded bg-white border border-slate-300 text-[10px] font-bold">300g</button>
+              <button type="button" data-presetg="500" class="flex-1 py-1 rounded bg-white border border-slate-300 text-[10px] font-bold">500g</button>
+              <button type="button" data-presetg="600" class="flex-1 py-1 rounded bg-white border border-slate-300 text-[10px] font-bold">600g(1근)</button>
+              <button type="button" data-presetg="1000" class="flex-1 py-1 rounded bg-white border border-slate-300 text-[10px] font-bold">1kg</button>
+            </div>
+          </div>
+
+          <!-- One-Tap Optional Discount Chips (1+1, 2+1, %, 원 쿠폰) -->
+          <div class="pt-1.5 border-t border-amber-200 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-[10px] font-bold text-slate-600">할인 옵션 (선택 체크)</span>
+              <input id="scanDiscType" type="hidden" value="none" />
+            </div>
+            <div class="grid grid-cols-4 gap-1.5">
+              <button type="button" data-discchip="1+1" class="disc-chip py-1.5 rounded-lg bg-white border border-slate-300 text-[11px] font-bold text-slate-700">☐ 1+1</button>
+              <button type="button" data-discchip="2+1" class="disc-chip py-1.5 rounded-lg bg-white border border-slate-300 text-[11px] font-bold text-slate-700">☐ 2+1</button>
+              <button type="button" data-discchip="pct" class="disc-chip py-1.5 rounded-lg bg-white border border-slate-300 text-[11px] font-bold text-slate-700">☐ %할인</button>
+              <button type="button" data-discchip="won" class="disc-chip py-1.5 rounded-lg bg-white border border-slate-300 text-[11px] font-bold text-slate-700">☐ 쿠폰</button>
+            </div>
+            <div id="scanDiscValWrap" class="hidden flex items-center gap-2">
+              <label id="scanDiscValLabel" class="text-[11px] font-bold text-slate-600 shrink-0">할인율 (%)</label>
+              <input id="scanDiscVal" type="number" min="0" value="0" class="flex-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-bold num-tabular" />
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between pt-1 text-xs">
+            <span class="font-bold text-slate-600">계산된 품목 금액</span>
+            <span id="scanPreviewFinal" class="text-base font-extrabold text-[#C2410C] num-tabular">0원</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sticky Bottom Thumb Dock (Quick-Scan Toggle + Camera + Voice + Add to Cart) -->
+      <div class="p-3 bg-white border-t border-orange-200 space-y-2 shrink-0">
+        <div class="flex items-center justify-between text-[11px] px-0.5">
+          <label class="flex items-center gap-1.5 font-bold text-slate-700 cursor-pointer">
+            <input id="chkQuickScan" type="checkbox" class="rounded accent-[#F97316]" />
+            <span>⚡ 찍자마자 바로 카트 담기 (연속 스캔)</span>
+          </label>
+          <button id="btnVoiceAdd" type="button" class="px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 font-extrabold text-[11px]">
+            🎤 음성 담기
+          </button>
+        </div>
+        <div id="modalCamDock" class="grid grid-cols-3 gap-1.5">
+          <button id="btnStartLiveCam" type="button" class="py-2.5 px-2 rounded-xl bg-orange-100 hover:bg-orange-200 text-[#9A3412] text-[11px] font-extrabold active:scale-98">
+            📷 카메라 촬영
+          </button>
+          <label class="flex items-center justify-center py-2.5 px-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold cursor-pointer">
+            <span>🖼️ 앨범</span>
+            <input id="ocrFileInput" type="file" accept="image/*" capture="environment" class="hidden" />
+          </label>
+          <button id="btnDemoScan" type="button" class="py-2.5 px-2 rounded-xl mart-yellow text-slate-900 text-[11px] font-extrabold">
+            ⚡ 샘플 스캔
+          </button>
+        </div>
+        <button id="btnAddToCart" type="button" class="w-full py-3.5 rounded-xl mart-blue text-white text-sm font-extrabold shadow-md active:scale-98 transition">
+          🛒 카트에 담기 (삐빅!)
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 2: Unit Price A vs B Comparator -->
+  <div id="compareModal" class="fixed inset-0 z-50 hidden bg-slate-950/70 flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-sm rounded-2xl p-4 space-y-3 shadow-2xl">
+      <div class="flex items-center justify-between border-b border-slate-200 pb-2">
+        <h3 class="text-sm font-extrabold text-slate-900">100g / 100ml 가성비 비교기</h3>
+        <button id="btnCloseCompare" type="button" class="text-slate-400 font-bold px-2">✕</button>
+      </div>
+      <div class="grid grid-cols-2 gap-2.5 text-xs">
+        <div class="bg-[#fffcf9] p-2.5 rounded-xl border border-slate-200 space-y-1.5">
+          <div class="font-extrabold text-[#EA580C]">상품 A</div>
+          <input id="cmpPriceA" type="number" placeholder="가격(원)" value="2980" class="w-full rounded border border-slate-300 px-2 py-1 num-tabular" />
+          <input id="cmpVolA" type="number" placeholder="용량(g/ml)" value="900" class="w-full rounded border border-slate-300 px-2 py-1 num-tabular" />
+          <div id="cmpResA" class="text-[11px] font-bold text-slate-700 num-tabular">100당 331원</div>
+        </div>
+        <div class="bg-[#fffcf9] p-2.5 rounded-xl border border-slate-200 space-y-1.5">
+          <div class="font-extrabold text-[#C2410C]">상품 B</div>
+          <input id="cmpPriceB" type="number" placeholder="가격(원)" value="5400" class="w-full rounded border border-slate-300 px-2 py-1 num-tabular" />
+          <input id="cmpVolB" type="number" placeholder="용량(g/ml)" value="1800" class="w-full rounded border border-slate-300 px-2 py-1 num-tabular" />
+          <div id="cmpResB" class="text-[11px] font-bold text-slate-700 num-tabular">100당 300원</div>
+        </div>
+      </div>
+      <div id="cmpVerdict" class="rounded-xl bg-emerald-50 border border-emerald-200 p-2.5 text-center text-xs font-extrabold text-emerald-800">
+        상품 B가 100당 31원 더 저렴합니다!
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 3: Checkout Receipt Adjustment -->
+  <div id="checkoutModal" class="fixed inset-0 z-50 hidden bg-slate-950/70 flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-sm rounded-2xl p-4 space-y-3 shadow-2xl">
+      <div class="flex items-center justify-between border-b border-slate-200 pb-2">
+        <h3 class="text-sm font-extrabold text-slate-900">영수증 최종 정산 &amp; 저장</h3>
+        <button id="btnCloseCheckout" type="button" class="text-slate-400 font-bold px-2">✕</button>
+      </div>
+      <div class="space-y-2 text-xs">
+        <div>
+          <label class="block text-[11px] font-bold text-slate-600 mb-1">방문 마트명</label>
+          <input id="chkMartName" type="text" value="이마트 트레이더스" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5" />
+        </div>
+        <label class="flex items-center justify-between p-2.5 rounded-xl bg-orange-50 border border-orange-200 cursor-pointer">
+          <div>
+            <span class="block text-xs font-extrabold text-[#9A3412]">회원가 / 제휴카드 할인 적용됨</span>
+            <span id="chkMemberDiffText" class="block text-[10px] text-slate-600 num-tabular">일반가 대비 할인가 자동 반영</span>
+          </div>
+          <input id="chkApplyMember" type="checkbox" checked class="w-4 h-4 accent-[#F97316]" />
+        </label>
+        <div>
+          <label class="block text-[11px] font-bold text-slate-600 mb-1">영수증 최종 결제액 보정 (봉투값·포인트 차감 반영)</label>
+          <input id="chkActualTotal" type="number" min="0" class="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-sm font-extrabold num-tabular text-[#EA580C]" />
+        </div>
+      </div>
+      <button id="btnConfirmSaveTrip" type="button" class="w-full py-2.5 rounded-xl mart-blue text-white text-sm font-extrabold">
+        캘린더에 최종 기록하기
+      </button>
+    </div>
+  </div>
+
+  <!-- MODAL 4: PRO Preview -->
+  <div id="proModal" class="fixed inset-0 z-50 hidden bg-slate-950/70 flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-sm rounded-2xl p-5 space-y-3 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <span class="px-2 py-0.5 rounded mart-yellow text-slate-950 text-[10px] font-extrabold">좋은마트습관 PRO</span>
+        <button id="btnClosePro" type="button" class="text-slate-400 font-bold px-2">✕</button>
+      </div>
+      <h3 class="text-base font-extrabold text-slate-900">더 똑똑한 장보기 프리미엄</h3>
+      <ul class="space-y-1.5 text-xs text-slate-600">
+        <li>✓ 앱 내 모든 배너 광고 완전 제거</li>
+        <li>✓ 가족 실시간 장보기 리스트 동기화</li>
+        <li>✓ 월간 지출 내역 엑셀(CSV) 내보내기</li>
+        <li>✓ 무제한 품목별 역대 최저가 추적</li>
+      </ul>
+      <button id="btnActivateDemoPro" type="button" class="w-full py-2.5 rounded-xl mart-blue text-white text-xs font-extrabold">
+        PRO 체험 모드 켜기 (광고 숨기기)
+      </button>
+    </div>
+  </div>
+
+  <!-- MODAL 5: Budget Edit -->
+  <div id="budgetModal" class="fixed inset-0 z-50 hidden bg-slate-950/70 flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-xs rounded-2xl p-4 space-y-3 shadow-2xl">
+      <h3 class="text-sm font-extrabold text-slate-900">이번 장보기 목표 예산</h3>
+      <input id="budgetInput" type="number" min="1000" step="5000" value="50000" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-base font-extrabold num-tabular" />
+      <div class="flex gap-2">
+        <button id="btnCancelBudget" type="button" class="flex-1 py-2 rounded-lg bg-slate-100 text-xs font-bold">취소</button>
+        <button id="btnSaveBudget" type="button" class="flex-1 py-2 rounded-lg mart-blue text-white text-xs font-bold">저장</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 hidden max-w-xs bg-slate-900 text-white text-xs font-bold px-4 py-2 rounded-full shadow-lg whitespace-nowrap"></div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = 'good_mart_habit_v1';
+      let audioCtx = null;
+
+      const state = {
+        budget: 50000,
+        soundOn: true,
+        scanPos: 'left', // 'left' | 'center' | 'right'
+        isPro: false,
+        plans: [],      // { id, name, estPrice, matchedCartId }
+        cart: [],       // { id, name, planId, isWeight, unitPrice, qty, baseG, basePrice, actualG, discType, discVal, rawTotal, finalTotal }
+        cartDiscounts: { pct: 0, won: 0, cardMin: 50000, cardWon: 0 },
+        history: [],    // { id, date: 'YYYY-MM-DD', mart, total, plannedSum, impulseSum, items: [...] }
+        calYear: new Date().getFullYear(),
+        calMonth: new Date().getMonth() // 0-indexed
+      };
+
+      let scanMode = 'unit'; // 'unit' | 'weight'
+      let demoScanIdx = 0;
+
+      const $ = (id) => document.getElementById(id);
+
+      function fmtWon(n) {
+        return Math.round(Number(n) || 0).toLocaleString() + '원';
+      }
+
+      function escapeHtml(s) {
+        return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      }
+
+      function showToast(msg) {
+        const t = $('toast');
+        t.textContent = msg;
+        t.classList.remove('hidden');
+        clearTimeout(t._timer);
+        t._timer = setTimeout(() => t.classList.add('hidden'), 2400);
+      }
+
+      // Synthesized Barcode Scanner Beep + Haptic Vibration
+      function playCartFeedback() {
+        if (!state.soundOn) return;
+        try {
+          if (navigator.vibrate) navigator.vibrate([35, 30, 55]);
+        } catch (e) {}
+        try {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return;
+          if (!audioCtx) audioCtx = new AC();
+          if (audioCtx.state === 'suspended') audioCtx.resume();
+          const now = audioCtx.currentTime;
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(1046, now);       // C6 beep
+          osc.frequency.setValueAtTime(1568, now + 0.08); // G6 chime
+          gain.gain.setValueAtTime(0.14, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + 0.23);
+        } catch (e) {}
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({
+            budget: state.budget,
+            soundOn: state.soundOn,
+            scanPos: state.scanPos,
+            isPro: state.isPro,
+            plans: state.plans,
+            cart: state.cart,
+            cartDiscounts: state.cartDiscounts,
+            history: state.history
+          }));
+        } catch (e) {}
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return;
+          const d = JSON.parse(raw);
+          if (typeof d.budget === 'number') state.budget = d.budget;
+          if (typeof d.soundOn === 'boolean') state.soundOn = d.soundOn;
+          if (d.scanPos === 'left' || d.scanPos === 'center' || d.scanPos === 'right') state.scanPos = d.scanPos;
+          if (typeof d.isPro === 'boolean') state.isPro = d.isPro;
+          if (Array.isArray(d.plans)) state.plans = d.plans;
+          if (Array.isArray(d.cart)) state.cart = d.cart;
+          if (d.cartDiscounts) state.cartDiscounts = { ...state.cartDiscounts, ...d.cartDiscounts };
+          if (Array.isArray(d.history)) state.history = d.history;
+        } catch (e) {}
+      }
+
+      // --- Math Engine (Item + Cart Stacked Discounts) ---
+      function calcItemTotals(cfg) {
+        let raw = 0;
+        if (cfg.isWeight) {
+          const baseG = Math.max(1, Number(cfg.baseG) || 100);
+          const basePrice = Math.max(0, Number(cfg.basePrice) || 0);
+          const actualG = Math.max(0, Number(cfg.actualG) || 0);
+          raw = Math.round((basePrice / baseG) * actualG);
+        } else {
+          raw = Math.round(Math.max(0, Number(cfg.unitPrice) || 0) * Math.max(1, Number(cfg.qty) || 1));
+        }
+
+        let disc = 0;
+        const unit = cfg.isWeight ? raw : Math.max(0, Number(cfg.unitPrice) || 0);
+        const qty = cfg.isWeight ? 1 : Math.max(1, Number(cfg.qty) || 1);
+        const dv = Math.max(0, Number(cfg.discVal) || 0);
+
+        if (cfg.discType === '1+1') {
+          disc = Math.floor(qty / 2) * unit;
+        } else if (cfg.discType === '2+1') {
+          disc = Math.floor(qty / 3) * unit;
+        } else if (cfg.discType === 'pct') {
+          disc = Math.round(raw * Math.min(100, dv) / 100);
+        } else if (cfg.discType === 'won') {
+          disc = Math.min(raw, dv);
+        }
+        return { rawTotal: raw, finalTotal: Math.max(0, raw - disc) };
+      }
+
+      function calcCartSummary() {
+        let rawSum = 0, afterItemSum = 0, memberItemSum = 0;
+        for (const item of state.cart) {
+          rawSum += item.rawTotal;
+          afterItemSum += item.finalTotal;
+          memberItemSum += (typeof item.memberFinal === 'number' && item.memberFinal > 0) ? item.memberFinal : item.finalTotal;
+        }
+        const itemDisc = rawSum - afterItemSum;
+        const pctDisc = Math.round(afterItemSum * Math.min(90, Math.max(0, state.cartDiscounts.pct)) / 100);
+        let sub = Math.max(0, afterItemSum - pctDisc - Math.max(0, state.cartDiscounts.won));
+        let cardDisc = 0;
+        if (state.cartDiscounts.cardWon > 0 && afterItemSum >= state.cartDiscounts.cardMin) {
+          cardDisc = Math.min(sub, state.cartDiscounts.cardWon);
+        }
+        const finalSum = Math.max(0, sub - cardDisc);
+        const memberSavings = Math.max(0, afterItemSum - memberItemSum);
+        const memberFinalSum = Math.max(0, finalSum - memberSavings);
+        return { rawSum, itemDisc, cartDisc: afterItemSum - finalSum, finalSum, memberSavings, memberFinalSum };
+      }
+
+      // --- Fuzzy Matcher (OCR Name -> Planned List) ---
+      function findBestPlanMatch(name) {
+        const clean = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9가-힣]/g, '');
+        const target = clean(name);
+        if (!target) return '';
+        let bestId = '', bestScore = 0;
+        for (const p of state.plans) {
+          const cand = clean(p.name);
+          if (!cand) continue;
+          if (target.includes(cand) || cand.includes(target)) {
+            const score = Math.min(target.length, cand.length) / Math.max(target.length, cand.length) + 0.5;
+            if (score > bestScore) { bestScore = score; bestId = p.id; }
+          } else {
+            let hits = 0;
+            for (const ch of cand) if (target.includes(ch)) hits++;
+            const score = hits / Math.max(cand.length, 1);
+            if (score >= 0.55 && score > bestScore) { bestScore = score; bestId = p.id; }
+          }
+        }
+        return bestId;
+      }
+
+      // --- Past Price Lookup ---
+      function checkPastPrice(name, currentUnitPrice) {
+        const key = String(name || '').trim().toLowerCase();
+        const box = $('pastPriceAlert');
+        if (!key || !currentUnitPrice) { box.classList.add('hidden'); return; }
+        let lastMatch = null;
+        for (let i = state.history.length - 1; i >= 0; i--) {
+          const trip = state.history[i];
+          const found = (trip.items || []).find((it) => it.name.toLowerCase().includes(key) || key.includes(it.name.toLowerCase()));
+          if (found) { lastMatch = { date: trip.date, price: found.finalTotal }; break; }
+        }
+        if (!lastMatch) { box.classList.add('hidden'); return; }
+        const diff = currentUnitPrice - lastMatch.price;
+        if (diff > 0) {
+          box.textContent = `📈 지난 구매(${lastMatch.date}, ${fmtWon(lastMatch.price)})보다 ${fmtWon(diff)} 비싸요!`;
+        } else if (diff < 0) {
+          box.textContent = `🎉 지난 구매(${lastMatch.date}, ${fmtWon(lastMatch.price)})보다 ${fmtWon(Math.abs(diff))} 저렴해요!`;
+        } else {
+          box.textContent = `✅ 지난 구매(${lastMatch.date})와 동일한 가격입니다.`;
+        }
+        box.classList.remove('hidden');
+      }
+
+      // --- Smart Korean/English Price Tag Text Parser ---
+      function parsePriceTagText(rawText) {
+        const text = String(rawText || '').replace(/\r/g, '\n');
+        const lines = text.split('\n').map((l) => l.trim()).filter(Boolean);
+
+        // Check weight-based price (e.g., 100g당 2,980원 or 1kg 12,000)
+        const isWeight = /(100g|1kg|g당|\/100g|per\s*100g)/i.test(text);
+        let baseG = /1kg/i.test(text) ? 1000 : 100;
+
+        // Check 1+1 / 2+1 / % discount
+        let discType = 'none', discVal = 0;
+        if (/1\s*\+\s*1/.test(text)) discType = '1+1';
+        else if (/2\s*\+\s*1/.test(text)) discType = '2+1';
+        else {
+          const pm = text.match(/(\d{1,2})\s*%/);
+          if (pm) { discType = 'pct'; discVal = parseInt(pm[1], 10); }
+        }
+
+        // Extract price candidates (ignore years like 2026 or tiny numbers < 100)
+        const nums = [];
+        const matches = text.match(/\d{1,3}(?:,\d{3})+|\d{3,6}/g) || [];
+        for (const m of matches) {
+          const val = parseInt(m.replace(/,/g, ''), 10);
+          if (val >= 100 && val <= 5000000 && val !== 2025 && val !== 2026) nums.push(val);
+        }
+        // Extract BOTH Normal Price and Member/Card Price when 2 distinct prices appear on a price tag
+        const uniqNums = [...new Set(nums)].sort((a, b) => b - a);
+        const price = uniqNums.length ? uniqNums[0] : 0;
+        const memberPrice = uniqNums.length >= 2 && uniqNums[1] < uniqNums[0] ? uniqNums[1] : 0;
+
+        // Pick first line with Korean/English letters as product name
+        let name = lines.find((l) => /[가-힣a-zA-Z]{2,}/.test(l) && !/^(행사|할인|정상가|판매가|회원가|카드가|원|100g)/.test(l)) || lines[0] || '';
+        name = name.replace(/\d{1,3}(?:,\d{3})+원?|\d+원/g, '').trim().slice(0, 26);
+
+        return { name, price, memberPrice, isWeight, baseG, discType, discVal };
+      }
+
+      // --- Render UI ---
+      function renderAll() {
+        const sum = calcCartSummary();
+        $('hdrCartTotal').textContent = fmtWon(sum.finalSum);
+        $('hdrBudgetVal').textContent = fmtWon(state.budget);
+        const pct = Math.min(100, Math.round((sum.finalSum / Math.max(1, state.budget)) * 100));
+        $('hdrBudgetBar').style.width = pct + '%';
+        $('hdrBudgetBar').className = sum.finalSum > state.budget
+          ? 'h-full bg-[#DC2626] transition-all duration-300'
+          : 'h-full bg-[#EA580C] transition-all duration-300';
+
+        const diff = sum.finalSum - state.budget;
+        const badge = $('hdrDeltaBadge');
+        if (diff > 0) {
+          badge.textContent = `+${fmtWon(diff)} 초과`;
+          badge.className = 'px-1.5 py-0.5 rounded text-[10px] font-bold bg-[#DC2626] text-white num-tabular';
+        } else {
+          badge.textContent = `${fmtWon(Math.abs(diff))} 여유`;
+          badge.className = 'px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-500 text-white num-tabular';
+        }
+
+        const matchedPlans = state.plans.filter((p) => state.cart.some((c) => c.planId === p.id)).length;
+        const impulseCount = state.cart.filter((c) => !c.planId).length;
+        $('hdrMatchStats').textContent = `장보기 리스트 ${matchedPlans}/${state.plans.length} 완료`;
+        $('hdrImpulseStats').textContent = `예정 외(충동) ${impulseCount}건`;
+        const mh = $('hdrMemberHint');
+        if (sum.memberSavings > 0) {
+          mh.textContent = `💳 회원/제휴카드 적용 시 ${fmtWon(sum.memberFinalSum)} (-${fmtWon(sum.memberSavings)} 추가 절약)`;
+          mh.classList.remove('hidden');
+        } else { mh.classList.add('hidden'); }
+
+        $('btnSoundToggle').textContent = state.soundOn ? '🔊' : '🔇';
+        $('adBanner').classList.toggle('hidden', state.isPro);
+
+        // Cart nav badge
+        $('navCartBadge').textContent = state.cart.length;
+        $('navCartBadge').classList.toggle('hidden', state.cart.length === 0);
+
+        renderFrequentChips();
+        renderPlanList();
+        renderCartList(sum);
+        renderCalendar();
+        saveState();
+      }
+
+      function renderPlanList() {
+        $('planCount').textContent = state.plans.length;
+        const estSum = state.plans.reduce((a, b) => a + (Number(b.estPrice) || 0), 0);
+        $('planTotalEst').textContent = fmtWon(estSum);
+
+        const box = $('planListContainer');
+        if (!state.plans.length) {
+          box.innerHTML = `<div class="bg-white border border-slate-200 rounded-xl p-6 text-center text-xs text-slate-400">살 품목을 적거나 '샘플 리스트 채우기'를 눌러 시작해 보세요.</div>`;
+          return;
+        }
+        box.innerHTML = state.plans.map((p) => {
+          const matches = state.cart.filter((c) => c.planId === p.id);
+          const cartMatch = matches.length > 0;
+          const matchedSum = matches.reduce((acc, c) => acc + c.finalTotal, 0);
+          let statusHtml = `<span class="text-[11px] text-slate-400 num-tabular">예상 ${fmtWon(p.estPrice)}</span>`;
+          if (cartMatch) {
+            const d = matchedSum - (Number(p.estPrice) || 0);
+            const deltaText = p.estPrice > 0
+              ? (d > 0 ? `<span class="text-[#C2410C] font-bold">(+${fmtWon(d)})</span>` : `<span class="text-emerald-600 font-bold">(${fmtWon(Math.abs(d))} 절약)</span>`)
+              : '';
+            statusHtml = `<span class="text-[11px] text-emerald-700 font-bold num-tabular">카트 담김 ${fmtWon(matchedSum)} ${deltaText}</span>`;
+          }
+          return `
+            <div class="bg-white border ${cartMatch ? 'border-emerald-300 bg-emerald-50/40' : 'border-slate-200'} rounded-xl px-3 py-2.5 flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5">
+                  <span class="text-xs">${cartMatch ? '✅' : '⬜'}</span>
+                  <span class="text-xs font-bold ${cartMatch ? 'line-through text-slate-500' : 'text-slate-900'} truncate">${escapeHtml(p.name)}</span>
+                </div>
+                <div class="pl-5 mt-0.5">${statusHtml}</div>
+              </div>
+              <div class="flex items-center gap-1 shrink-0">
+                ${!cartMatch ? `<button type="button" data-quickscan="${p.id}" class="px-2 py-1 rounded-lg bg-orange-50 text-[#EA580C] text-[10px] font-bold">담기</button>` : ''}
+                <button type="button" data-rmplan="${p.id}" class="px-1.5 py-1 text-slate-400 hover:text-rose-600 text-xs">✕</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      function renderCartList(sum) {
+        $('cartCount').textContent = state.cart.length;
+        $('btnClearCart').classList.toggle('hidden', state.cart.length === 0);
+        $('btnOpenCheckout').disabled = state.cart.length === 0;
+        $('sumRaw').textContent = fmtWon(sum.rawSum);
+        $('sumItemDisc').textContent = '-' + fmtWon(sum.itemDisc);
+        $('sumCartDisc').textContent = '-' + fmtWon(sum.cartDisc);
+        $('sumFinal').textContent = fmtWon(sum.finalSum);
+
+        const box = $('cartListContainer');
+        if (!state.cart.length) {
+          box.innerHTML = `<div class="bg-white border border-slate-200 rounded-xl p-6 text-center text-xs text-slate-400">하단 빨간색 <strong>OCR 스캔</strong> 버튼으로 가격표를 찍어 카트에 담아보세요.</div>`;
+          return;
+        }
+        box.innerHTML = state.cart.map((item) => {
+          const tag = item.planId
+            ? `<span class="px-1.5 py-0.5 rounded bg-orange-50 text-[#EA580C] text-[9px] font-bold">계획 구매</span>`
+            : `<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[9px] font-bold">예정 외</span>`;
+          const subDesc = item.isWeight
+            ? `${item.baseG}g당 ${fmtWon(item.basePrice)} × ${item.actualG}g`
+            : `${fmtWon(item.unitPrice)} × ${item.qty}개`;
+          const discBadge = item.discType !== 'none'
+            ? `<span class="px-1.5 py-0.5 rounded bg-rose-50 text-[#C2410C] text-[9px] font-bold">${item.discType}</span>`
+            : '';
+          return `
+            <div class="bg-white border border-slate-200 rounded-xl p-3 flex items-center justify-between gap-2 shadow-2xs">
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  ${tag} ${discBadge}
+                  <span class="text-xs font-extrabold text-slate-900 truncate">${escapeHtml(item.name)}</span>
+                </div>
+                <div class="text-[11px] text-slate-500 mt-1 num-tabular">${subDesc}</div>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                ${!item.isWeight ? `
+                <div class="inline-flex items-center border border-slate-200 rounded-lg bg-[#fffcf9]">
+                  <button type="button" data-qdec="${item.id}" class="px-2 py-1 text-xs font-bold text-slate-600">−</button>
+                  <span class="px-1 text-[11px] font-extrabold num-tabular">${item.qty}</span>
+                  <button type="button" data-qinc="${item.id}" class="px-2 py-1 text-xs font-bold text-[#EA580C]">+</button>
+                </div>` : ''}
+                <div class="text-right num-tabular min-w-[60px]">
+                  ${item.rawTotal !== item.finalTotal ? `<div class="text-[10px] text-slate-400 line-through">${fmtWon(item.rawTotal)}</div>` : ''}
+                  <div class="text-xs font-extrabold text-slate-900">${fmtWon(item.finalTotal)}</div>
+                  ${item.memberFinal && item.memberFinal < item.finalTotal ? `<div class="text-[9px] font-bold text-[#C2410C]">회원 ${fmtWon(item.memberFinal)}</div>` : ''}
+                </div>
+                <button type="button" data-rmcart="${item.id}" class="text-slate-400 hover:text-rose-600 text-xs px-1">✕</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      // --- Korean Calendar Holidays (Fixed Solar + Verified 2026 & 2027 Lunar/Substitute Holidays) ---
+      const KR_FIXED_HOLIDAYS = {
+        '01-01': '신정',
+        '03-01': '3·1절',
+        '05-01': '노동절',
+        '05-05': '어린이날',
+        '06-06': '현충일',
+        '07-17': '제헌절',
+        '08-15': '광복절',
+        '10-03': '개천절',
+        '10-09': '한글날',
+        '12-25': '성탄절'
+      };
+      const KR_DATED_HOLIDAYS = {
+        '2026-02-16': '설날연휴', '2026-02-17': '설날', '2026-02-18': '설날연휴',
+        '2026-03-02': '대체공휴일', '2026-05-24': '부처님오신날', '2026-05-25': '대체공휴일',
+        '2026-06-03': '지방선거일', '2026-08-17': '대체공휴일',
+        '2026-09-24': '추석연휴', '2026-09-25': '추석', '2026-09-26': '추석연휴',
+        '2026-10-05': '대체공휴일',
+        '2027-02-06': '설날연휴', '2027-02-07': '설날', '2027-02-08': '설날연휴', '2027-02-09': '대체공휴일',
+        '2027-05-03': '대체공휴일', '2027-05-13': '부처님오신날', '2027-07-19': '대체공휴일',
+        '2027-08-16': '대체공휴일', '2027-09-14': '추석연휴', '2027-09-15': '추석', '2027-09-16': '추석연휴',
+        '2027-10-04': '대체공휴일', '2027-10-11': '대체공휴일', '2027-12-27': '대체공휴일'
+      };
+
+      function getKoreanHoliday(dateKey) {
+        return KR_DATED_HOLIDAYS[dateKey] || KR_FIXED_HOLIDAYS[dateKey.slice(5)] || '';
+      }
+
+      // --- Calendar View ---
+      function renderCalendar() {
+        const y = state.calYear, m = state.calMonth;
+        $('calMonthLabel').textContent = `${y}년 ${m + 1}월`;
+        const prefix = `${y}-${String(m + 1).padStart(2, '0')}`;
+        const monthTrips = state.history.filter((h) => h.date.startsWith(prefix));
+
+        const monthTotal = monthTrips.reduce((s, t) => s + t.total, 0);
+        const plannedAll = monthTrips.reduce((s, t) => s + (t.plannedSum || 0), 0);
+        const impulseAll = monthTrips.reduce((s, t) => s + (t.impulseSum || 0), 0);
+        const ratio = (plannedAll + impulseAll) > 0 ? Math.round((plannedAll / (plannedAll + impulseAll)) * 100) : 100;
+
+        $('calMonthTotal').textContent = fmtWon(monthTotal);
+        $('calPlanRatio').textContent = ratio + '%';
+
+        const byDay = {};
+        monthTrips.forEach((t) => {
+          const day = parseInt(t.date.slice(8, 10), 10);
+          byDay[day] = (byDay[day] || 0) + t.total;
+        });
+
+        const now = new Date();
+        const todayKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+        const firstDow = new Date(y, m, 1).getDay();
+        const daysInMonth = new Date(y, m + 1, 0).getDate();
+        const grid = $('calGrid');
+        let html = '';
+        for (let i = 0; i < firstDow; i++) html += `<div></div>`;
+        for (let d = 1; d <= daysInMonth; d++) {
+          const spent = byDay[d] || 0;
+          const dateKey = `${prefix}-${String(d).padStart(2, '0')}`;
+          const dow = (firstDow + d - 1) % 7;
+          const holiday = getKoreanHoliday(dateKey);
+          const isToday = dateKey === todayKey;
+
+          let dayColor = 'text-slate-700';
+          if (holiday || dow === 0) dayColor = 'text-rose-600';
+          else if (dow === 6) dayColor = 'text-blue-600';
+
+          const cellBg = spent
+            ? 'border-orange-300 bg-orange-50'
+            : (holiday ? 'border-rose-200 bg-rose-50/40' : 'border-slate-100 bg-[#fffcf9]/60');
+
+          html += `
+            <button type="button" data-caldate="${dateKey}" class="h-14 rounded-lg border ${cellBg} ${isToday ? 'ring-2 ring-[#F97316]' : ''} flex flex-col items-center justify-start pt-1 px-0.5 hover:border-[#F97316] overflow-hidden">
+              <span class="text-[11px] font-bold leading-none ${dayColor}">${d}</span>
+              ${holiday ? `<span class="text-[7px] font-bold text-rose-500 truncate w-full text-center mt-0.5 leading-tight">${holiday}</span>` : ''}
+              ${spent ? `<span class="text-[8px] font-extrabold text-[#C2410C] num-tabular truncate w-full text-center mt-auto pb-0.5">${Math.round(spent / 1000)}k</span>` : ''}
+            </button>
+          `;
+        }
+        grid.innerHTML = html;
+      }
+
+      function showDayDetails(dateKey) {
+        const holiday = getKoreanHoliday(dateKey);
+        $('calSelectedDateTitle').textContent = holiday ? `${dateKey} (${holiday}) 구매 이력` : `${dateKey} 구매 이력`;
+        const trips = state.history.filter((h) => h.date === dateKey);
+        const box = $('calDayDetails');
+        if (!trips.length) {
+          box.innerHTML = `<p class="text-slate-400">이 날짜에 기록된 마트 지출이 없습니다.</p>`;
+          return;
+        }
+        box.innerHTML = trips.map((t) => `
+          <div class="border border-slate-200 rounded-lg p-2.5 space-y-1.5 bg-[#fffcf9]">
+            <div class="flex justify-between font-bold text-slate-900">
+              <span>🏪 ${escapeHtml(t.mart)}</span>
+              <span class="text-[#EA580C] num-tabular">${fmtWon(t.total)}</span>
+            </div>
+            <div class="space-y-0.5 text-[11px] text-slate-600">
+              ${(t.items || []).map((it) => `<div class="flex justify-between"><span>${it.planId ? '•' : '⚡'} ${escapeHtml(it.name)}</span><span class="num-tabular">${fmtWon(it.finalTotal)}</span></div>`).join('')}
+            </div>
+          </div>
+        `).join('');
+      }
+
+      // --- Event Wiring ---
+      document.querySelectorAll('.nav-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const target = btn.getAttribute('data-view');
+          const isFoldWide = window.innerWidth >= 768;
+          if (isFoldWide && target === 'cart') {
+            const cartEl = $('view-cart');
+            cartEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            cartEl.classList.add('ring-2', 'ring-[#F97316]');
+            setTimeout(() => cartEl.classList.remove('ring-2', 'ring-[#F97316]'), 800);
+            return;
+          }
+          document.querySelectorAll('.app-view').forEach((v) => v.classList.add('hidden'));
+          $('view-' + target).classList.remove('hidden');
+          document.querySelectorAll('.nav-btn').forEach((b) => {
+            b.className = b === btn
+              ? 'nav-btn flex flex-col items-center gap-0.5 px-3 py-1 text-[#EA580C] font-bold relative'
+              : 'nav-btn flex flex-col items-center gap-0.5 px-3 py-1 text-slate-400 font-semibold relative';
+          });
+        });
+      });
+
+      $('btnSoundToggle').addEventListener('click', () => {
+        state.soundOn = !state.soundOn;
+        if (state.soundOn) playCartFeedback();
+        showToast(state.soundOn ? '사운드·진동 켜짐' : '무음 모드');
+        renderAll();
+      });
+
+      $('btnAddPlan').addEventListener('click', () => {
+        const name = $('planName').value.trim();
+        if (!name) return;
+        const estPrice = parseInt($('planPrice').value, 10) || 0;
+        state.plans.push({ id: 'p_' + Date.now() + Math.random().toString(36).slice(2, 5), name, estPrice });
+        $('planName').value = '';
+        $('planPrice').value = '';
+        renderAll();
+      });
+
+      $('planListContainer').addEventListener('click', (e) => {
+        const rm = e.target.closest('[data-rmplan]');
+        if (rm) {
+          const id = rm.getAttribute('data-rmplan');
+          state.plans = state.plans.filter((p) => p.id !== id);
+          renderAll();
+          return;
+        }
+        const qs = e.target.closest('[data-quickscan]');
+        if (qs) {
+          const p = state.plans.find((x) => x.id === qs.getAttribute('data-quickscan'));
+          if (p) openScanModal({ name: p.name, price: p.estPrice, matchId: p.id });
+        }
+      });
+
+      $('cartListContainer').addEventListener('click', (e) => {
+        const rm = e.target.closest('[data-rmcart]');
+        if (rm) {
+          state.cart = state.cart.filter((c) => c.id !== rm.getAttribute('data-rmcart'));
+          renderAll();
+          return;
+        }
+        const inc = e.target.closest('[data-qinc]');
+        const dec = e.target.closest('[data-qdec]');
+        if (inc || dec) {
+          const id = (inc || dec).getAttribute(inc ? 'data-qinc' : 'data-qdec');
+          const item = state.cart.find((c) => c.id === id);
+          if (item && !item.isWeight) {
+            item.qty = Math.max(1, item.qty + (inc ? 1 : -1));
+            const totals = calcItemTotals(item);
+            item.rawTotal = totals.rawTotal;
+            item.finalTotal = totals.finalTotal;
+            item.memberFinal = item.memberPrice > 0 ? calcItemTotals({ ...item, unitPrice: item.memberPrice }).finalTotal : totals.finalTotal;
+            playCartFeedback();
+            renderAll();
+          }
+        }
+      });
+
+      $('btnClearCart').addEventListener('click', () => {
+        state.cart = [];
+        renderAll();
+      });
+
+      ['cartDiscPct', 'cartDiscWon', 'cardMinSpend', 'cardDiscWon'].forEach((id) => {
+        $(id).addEventListener('input', () => {
+          state.cartDiscounts.pct = parseFloat($('cartDiscPct').value) || 0;
+          state.cartDiscounts.won = parseInt($('cartDiscWon').value, 10) || 0;
+          state.cartDiscounts.cardMin = parseInt($('cardMinSpend').value, 10) || 0;
+          state.cartDiscounts.cardWon = parseInt($('cardDiscWon').value, 10) || 0;
+          renderAll();
+        });
+      });
+
+      // --- Scanner Modal & OCR ---
+      function setScanMode(mode) {
+        scanMode = mode;
+        $('unitInputs').classList.toggle('hidden', mode !== 'unit');
+        $('weightInputs').classList.toggle('hidden', mode !== 'weight');
+        $('modeUnitBtn').className = mode === 'unit'
+          ? 'flex-1 py-1.5 rounded-lg bg-slate-900 text-white text-[11px] font-bold'
+          : 'flex-1 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-600 text-[11px] font-bold';
+        $('modeWeightBtn').className = mode === 'weight'
+          ? 'flex-1 py-1.5 rounded-lg bg-slate-900 text-white text-[11px] font-bold'
+          : 'flex-1 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-600 text-[11px] font-bold';
+        updateScanPreview();
+      }
+
+      $('modeUnitBtn').addEventListener('click', () => setScanMode('unit'));
+      $('modeWeightBtn').addEventListener('click', () => setScanMode('weight'));
+
+      function populateMatchSelect(selectedId) {
+        const sel = $('scanMatchSelect');
+        sel.innerHTML = '<option value="">예정 외 (충동)</option>';
+        state.plans.forEach((p) => {
+          const opt = document.createElement('option');
+          opt.value = p.id;
+          opt.textContent = p.name;
+          if (p.id === selectedId) opt.selected = true;
+          sel.appendChild(opt);
+        });
+      }
+
+      function updateScanPreview() {
+        const res = calcItemTotals({
+          isWeight: scanMode === 'weight',
+          unitPrice: $('scanPrice').value,
+          qty: $('scanQty').value,
+          baseG: $('scanBaseG').value,
+          basePrice: $('scanBasePrice').value,
+          actualG: $('scanActualG').value,
+          discType: $('scanDiscType').value,
+          discVal: $('scanDiscVal').value
+        });
+        $('scanPreviewFinal').textContent = fmtWon(res.finalTotal);
+        checkPastPrice($('scanName').value, res.finalTotal);
+      }
+
+      ['scanName', 'scanPrice', 'scanQty', 'scanBaseG', 'scanBasePrice', 'scanActualG', 'scanDiscType', 'scanDiscVal'].forEach((id) => {
+        $(id).addEventListener('input', updateScanPreview);
+      });
+
+      document.querySelectorAll('[data-presetg]').forEach((b) => {
+        b.addEventListener('click', () => {
+          $('scanActualG').value = b.getAttribute('data-presetg');
+          updateScanPreview();
+        });
+      });
+
+      function syncDiscChips(type) {
+        $('scanDiscType').value = type || 'none';
+        document.querySelectorAll('.disc-chip').forEach((btn) => {
+          const val = btn.getAttribute('data-discchip');
+          const active = val === type;
+          const labelMap = { '1+1': '1+1', '2+1': '2+1', 'pct': '%할인', 'won': '쿠폰' };
+          btn.textContent = (active ? '☑ ' : '☐ ') + labelMap[val];
+          btn.className = active
+            ? 'disc-chip py-1.5 rounded-lg bg-[#F97316] border border-[#EA580C] text-[11px] font-extrabold text-white'
+            : 'disc-chip py-1.5 rounded-lg bg-white border border-slate-300 text-[11px] font-bold text-slate-700';
+        });
+        const needVal = type === 'pct' || type === 'won';
+        $('scanDiscValWrap').classList.toggle('hidden', !needVal);
+        if (type === 'pct') $('scanDiscValLabel').textContent = '할인율 (%)';
+        if (type === 'won') $('scanDiscValLabel').textContent = '쿠폰 할인액 (원)';
+      }
+
+      document.querySelectorAll('.disc-chip').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const clicked = btn.getAttribute('data-discchip');
+          const cur = $('scanDiscType').value;
+          const next = cur === clicked ? 'none' : clicked;
+          syncDiscChips(next);
+          if (next === '1+1' && (parseInt($('scanQty').value, 10) || 1) < 2) $('scanQty').value = 2;
+          if (next === '2+1' && (parseInt($('scanQty').value, 10) || 1) < 3) $('scanQty').value = 3;
+          updateScanPreview();
+        });
+      });
+
+      function openScanModal(prefill) {
+        $('scanName').value = prefill?.name || '';
+        $('scanPrice').value = prefill?.price || '';
+        $('scanMemberPrice').value = prefill?.memberPrice || '';
+        $('scanQty').value = 1;
+        $('scanBaseG').value = prefill?.baseG || 100;
+        $('scanBasePrice').value = prefill?.isWeight ? (prefill.price || '') : '';
+        $('scanActualG').value = 600;
+        syncDiscChips(prefill?.discType || 'none');
+        $('scanDiscVal').value = prefill?.discVal || 0;
+        setScanMode(prefill?.isWeight ? 'weight' : 'unit');
+        const autoMatch = prefill?.matchId || findBestPlanMatch(prefill?.name || '');
+        populateMatchSelect(autoMatch);
+        updateScanPreview();
+        $('scanModal').classList.remove('hidden');
+      }
+
+      $('btnOpenScanner').addEventListener('click', () => openScanModal(null));
+            let liveStream = null;
+
+      function stopLiveCamera() {
+        if (liveStream) {
+          liveStream.getTracks().forEach((t) => t.stop());
+          liveStream = null;
+        }
+        const vid = $('liveCamVideo');
+        if (vid) vid.srcObject = null;
+        $('liveCamWrap').classList.add('hidden');
+      }
+
+      $('btnCloseScan').addEventListener('click', () => {
+        stopLiveCamera();
+        $('scanModal').classList.add('hidden');
+      });
+
+      $('btnStopLiveCam').addEventListener('click', stopLiveCamera);
+
+      $('btnStartLiveCam').addEventListener('click', async () => {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          showToast('이 환경에서는 실시간 카메라가 지원되지 않아 사진/앨범을 이용해 주세요.');
+          $('ocrFileInput').click();
+          return;
+        }
+        try {
+          stopLiveCamera();
+          liveStream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { ideal: 'environment' } },
+            audio: false
+          });
+          $('liveCamVideo').srcObject = liveStream;
+          $('liveCamWrap').classList.remove('hidden');
+        } catch (err) {
+          showToast('카메라 권한이 없거나 미리보기 환경입니다. 사진/앨범으로 전환합니다.');
+          $('ocrFileInput').click();
+        }
+      });
+
+      $('btnSnapLiveCam').addEventListener('click', async () => {
+        const vid = $('liveCamVideo');
+        if (!vid || !vid.videoWidth) return;
+        const c = document.createElement('canvas');
+        c.width = vid.videoWidth;
+        c.height = vid.videoHeight;
+        c.getContext('2d').drawImage(vid, 0, 0);
+        const blob = await new Promise((res) => c.toBlob(res, 'image/png'));
+        c.width = 0; c.height = 0;
+        stopLiveCamera();
+        if (blob) await runOcrOnBlob(blob);
+      });
+
+      // Real Image Preprocessing + Tesseract.js Free OCR
+      async function preprocessImageForOcr(file) {
+        const imgUrl = URL.createObjectURL(file);
+        try {
+          const img = await new Promise((res, rej) => {
+            const el = new Image();
+            el.onload = () => res(el);
+            el.onerror = rej;
+            el.src = imgUrl;
+          });
+          const maxW = 1400;
+          const scale = img.naturalWidth > maxW ? maxW / img.naturalWidth : 1;
+          const c = document.createElement('canvas');
+          c.width = Math.round(img.naturalWidth * scale);
+          c.height = Math.round(img.naturalHeight * scale);
+          const ctx = c.getContext('2d');
+          ctx.drawImage(img, 0, 0, c.width, c.height);
+          // Grayscale + high-contrast boost for price tags
+          const data = ctx.getImageData(0, 0, c.width, c.height);
+          const d = data.data;
+          for (let i = 0; i < d.length; i += 4) {
+            let g = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+            g = g > 145 ? 255 : g < 95 ? 0 : g;
+            d[i] = d[i + 1] = d[i + 2] = g;
+          }
+          ctx.putImageData(data, 0, 0);
+          const dataUrl = c.toDataURL('image/png');
+          c.width = 0; c.height = 0;
+          return dataUrl;
+        } finally {
+          URL.revokeObjectURL(imgUrl);
+        }
+      }
+
+      async function runOcrOnBlob(blob) {
+        if (typeof Tesseract === 'undefined') {
+          showToast('OCR 엔진을 불러오지 못했습니다. 직접 입력해 주세요.');
+          return;
+        }
+        $('ocrProgressBox').classList.remove('hidden');
+        $('ocrStatusText').textContent = '가격표 대비 보정 및 OCR 분석 중...';
+        $('ocrPct').textContent = '10%';
+        try {
+          const processedUrl = await preprocessImageForOcr(blob);
+          if (!window._martOcrWorker) {
+            window._martOcrWorker = await Tesseract.createWorker('kor+eng', 1, {
+              logger: (m) => {
+                if (m.status === 'recognizing text') {
+                  $('ocrPct').textContent = Math.round((m.progress || 0) * 100) + '%';
+                }
+              }
+            });
+          }
+          const result = await window._martOcrWorker.recognize(processedUrl);
+          const parsed = parsePriceTagText(result.data.text);
+          openScanModal(parsed);
+          if ($('chkQuickScan').checked && parsed.name && parsed.price > 0) { $('btnAddToCart').click(); } else { showToast('가격표 OCR 인식 완료! 숫자를 확인해 주세요.'); }
+        } catch (err) {
+          console.error(err);
+          showToast('OCR 인식 실패 — 금액을 직접 입력해 주세요.');
+        } finally {
+          $('ocrProgressBox').classList.add('hidden');
+        }
+      }
+
+      $('ocrFileInput').addEventListener('change', async (e) => {
+        const file = e.target.files[0];
+        e.target.value = '';
+        if (file) await runOcrOnBlob(file);
+      });
+
+      // Sample Price Tag OCR Demo (Works instantly without camera)
+      $('btnDemoScan').addEventListener('click', () => {
+        const demos = [
+          '무항생제 대란 30구\n정상가 8,900원\n회원·제휴카드가 7,480원',
+          '한돈 국내산 삼겹살\n100g당 2,680원\n행사할인 10%',
+          '서울우유 1000ml\n1+1 행사\n3,200원',
+          '프리미엄 초콜릿 쿠키\n일반가 4,900원\n카드가 3,900원'
+        ];
+        const sampleText = demos[demoScanIdx % demos.length];
+        demoScanIdx++;
+        const parsed = parsePriceTagText(sampleText);
+        openScanModal(parsed);
+        if (parsed.discType === '1+1') $('scanQty').value = 2;
+        updateScanPreview();
+        if ($('chkQuickScan').checked) { $('btnAddToCart').click(); } else { showToast('샘플 가격표 스캔 완료! (일반가+회원가 동시 인식)'); }
+      });
+
+      $('btnAddToCart').addEventListener('click', () => {
+        const name = $('scanName').value.trim();
+        if (!name) { showToast('상품명을 입력해 주세요.'); return; }
+        const cfg = {
+          isWeight: scanMode === 'weight',
+          unitPrice: parseInt($('scanPrice').value, 10) || 0,
+          qty: parseInt($('scanQty').value, 10) || 1,
+          baseG: parseInt($('scanBaseG').value, 10) || 100,
+          basePrice: parseInt($('scanBasePrice').value, 10) || 0,
+          actualG: parseInt($('scanActualG').value, 10) || 0,
+          discType: $('scanDiscType').value,
+          discVal: parseFloat($('scanDiscVal').value) || 0
+        };
+        const memberPrice = parseInt($('scanMemberPrice').value, 10) || 0;
+        const totals = calcItemTotals(cfg);
+        const memberTotals = memberPrice > 0 && !cfg.isWeight
+          ? calcItemTotals({ ...cfg, unitPrice: memberPrice })
+          : totals;
+        state.cart.push({
+          id: 'c_' + Date.now() + Math.random().toString(36).slice(2, 5),
+          name,
+          planId: $('scanMatchSelect').value || '',
+          memberPrice,
+          memberFinal: memberTotals.finalTotal,
+          ...cfg,
+          ...totals
+        });
+        playCartFeedback();
+        $('scanModal').classList.add('hidden');
+        showToast(`🛒 ${name} 담김! (${fmtWon(totals.finalTotal)})`);
+        if (window.innerWidth >= 768) { const ce = $('view-cart'); ce.classList.add('ring-2', 'ring-[#F97316]'); setTimeout(() => ce.classList.remove('ring-2', 'ring-[#F97316]'), 650); }
+        renderAll();
+      });
+
+      // --- Unit Price Comparator ---
+      function calcCompare() {
+        const pA = parseFloat($('cmpPriceA').value) || 0, vA = Math.max(1, parseFloat($('cmpVolA').value) || 1);
+        const pB = parseFloat($('cmpPriceB').value) || 0, vB = Math.max(1, parseFloat($('cmpVolB').value) || 1);
+        const uA = Math.round((pA / vA) * 100), uB = Math.round((pB / vB) * 100);
+        $('cmpResA').textContent = `100당 ${uA.toLocaleString()}원`;
+        $('cmpResB').textContent = `100당 ${uB.toLocaleString()}원`;
+        if (uA < uB) $('cmpVerdict').textContent = `상품 A가 100당 ${(uB - uA).toLocaleString()}원 더 저렴합니다!`;
+        else if (uB < uA) $('cmpVerdict').textContent = `상품 B가 100당 ${(uA - uB).toLocaleString()}원 더 저렴합니다!`;
+        else $('cmpVerdict').textContent = '두 상품의 단위 가격이 같습니다.';
+      }
+      ['cmpPriceA', 'cmpVolA', 'cmpPriceB', 'cmpVolB'].forEach((id) => $(id).addEventListener('input', calcCompare));
+      $('btnUnitCompare').addEventListener('click', () => { calcCompare(); $('compareModal').classList.remove('hidden'); });
+      $('btnCloseCompare').addEventListener('click', () => $('compareModal').classList.add('hidden'));
+
+      // --- Checkout & Calendar History ---
+      function syncCheckoutAmount() {
+        const sum = calcCartSummary();
+        const useMember = $('chkApplyMember').checked;
+        $('chkActualTotal').value = useMember ? sum.memberFinalSum : sum.finalSum;
+        $('chkMemberDiffText').textContent = sum.memberSavings > 0
+          ? `일반가 ${fmtWon(sum.finalSum)} → 회원·카드가 ${fmtWon(sum.memberFinalSum)} (-${fmtWon(sum.memberSavings)})`
+          : '회원/제휴카드 별도 가격 품목 없음';
+      }
+      $('chkApplyMember').addEventListener('change', syncCheckoutAmount);
+      $('btnOpenCheckout').addEventListener('click', () => {
+        syncCheckoutAmount();
+        $('checkoutModal').classList.remove('hidden');
+      });
+      $('btnCloseCheckout').addEventListener('click', () => $('checkoutModal').classList.add('hidden'));
+
+      $('btnConfirmSaveTrip').addEventListener('click', () => {
+        const actual = parseInt($('chkActualTotal').value, 10) || 0;
+        const mart = $('chkMartName').value.trim() || '마트';
+        const today = new Date();
+        const dateKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+        const plannedSum = state.cart.filter((c) => c.planId).reduce((s, c) => s + c.finalTotal, 0);
+        const impulseSum = state.cart.filter((c) => !c.planId).reduce((s, c) => s + c.finalTotal, 0);
+
+        state.history.push({
+          id: 'h_' + Date.now(),
+          date: dateKey,
+          mart,
+          total: actual,
+          plannedSum,
+          impulseSum,
+          items: state.cart.map((c) => ({ name: c.name, planId: c.planId, finalTotal: c.finalTotal }))
+        });
+        state.cart = [];
+        playCartFeedback();
+        $('checkoutModal').classList.add('hidden');
+        showToast('캘린더에 장보기 내역이 저장되었습니다!');
+        renderAll();
+        showDayDetails(dateKey);
+      });
+
+      $('btnPrevMonth').addEventListener('click', () => {
+        state.calMonth--;
+        if (state.calMonth < 0) { state.calMonth = 11; state.calYear--; }
+        renderCalendar();
+      });
+      $('btnNextMonth').addEventListener('click', () => {
+        state.calMonth++;
+        if (state.calMonth > 11) { state.calMonth = 0; state.calYear++; }
+        renderCalendar();
+      });
+      $('calGrid').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-caldate]');
+        if (btn) showDayDetails(btn.getAttribute('data-caldate'));
+      });
+
+      // --- Budget & PRO Modals ---
+      $('btnEditBudget').addEventListener('click', () => { $('budgetInput').value = state.budget; $('budgetModal').classList.remove('hidden'); });
+      $('btnCancelBudget').addEventListener('click', () => $('budgetModal').classList.add('hidden'));
+      $('btnSaveBudget').addEventListener('click', () => {
+        state.budget = Math.max(1000, parseInt($('budgetInput').value, 10) || 50000);
+        $('budgetModal').classList.add('hidden');
+        renderAll();
+      });
+
+      $('btnProModal').addEventListener('click', () => $('proModal').classList.remove('hidden'));
+      $('btnAdUpgrade').addEventListener('click', () => $('proModal').classList.remove('hidden'));
+      $('btnClosePro').addEventListener('click', () => $('proModal').classList.add('hidden'));
+      $('btnActivateDemoPro').addEventListener('click', () => {
+        state.isPro = !state.isPro;
+        $('proModal').classList.add('hidden');
+        showToast(state.isPro ? 'PRO 체험 활성화 (광고 숨김)' : '무료 모드로 전환');
+        renderAll();
+      });
+
+      // Sample Shopping List + Past History Loader
+      $('btnLoadMartSample').addEventListener('click', () => {
+        state.plans = [
+          { id: 'p_1', name: '삼겹살 600g', estPrice: 15000 },
+          { id: 'p_2', name: '계란 30구', estPrice: 7900 },
+          { id: 'p_3', name: '서울우유 1000ml', estPrice: 3200 },
+          { id: 'p_4', name: '양파 1망', estPrice: 4500 }
+        ];
+        if (!state.history.length) {
+          const today = new Date();
+          const prevDay = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-05`;
+          state.history.push({
+            id: 'h_sample',
+            date: prevDay,
+            mart: '코스트코',
+            total: 34200,
+            plannedSum: 29700,
+            impulseSum: 4500,
+            items: [
+              { name: '무항생제 대란 30구', planId: 'p_2', finalTotal: 7900 },
+              { name: '한돈 삼겹살', planId: 'p_1', finalTotal: 15500 },
+              { name: '베이커리 크루아상', planId: '', finalTotal: 4500 }
+            ]
+          });
+        }
+        showToast('샘플 장보기 리스트와 지난 구매 이력이 로드되었습니다!');
+        renderAll();
+      });
+
+      ['scanModal', 'compareModal', 'checkoutModal', 'proModal', 'budgetModal'].forEach((mid) => {
+        $(mid).addEventListener('click', (e) => {
+          if (e.target === $(mid)) { if (mid === 'scanModal') stopLiveCamera(); $(mid).classList.add('hidden'); }
+        });
+      });
+
+      function applyScanPosition(pos) {
+        state.scanPos = pos;
+        document.querySelectorAll('.scanpos-btn').forEach((b) => {
+          const active = b.getAttribute('data-scanpos') === pos;
+          b.className = active
+            ? 'scanpos-btn px-1.5 py-1 rounded bg-white text-[#EA580C]'
+            : 'scanpos-btn px-1.5 py-1 rounded text-orange-100';
+        });
+
+        const scanBtn = $('btnOpenScanner');
+        const listBtn = document.querySelector('[data-view="list"]');
+        const cartBtn = document.querySelector('[data-view="cart"]');
+        const calBtn = document.querySelector('[data-view="calendar"]');
+        if (scanBtn && listBtn && cartBtn && calBtn) {
+          if (pos === 'left') {
+            scanBtn.style.order = 1; listBtn.style.order = 2; cartBtn.style.order = 3; calBtn.style.order = 4;
+          } else if (pos === 'center') {
+            listBtn.style.order = 1; scanBtn.style.order = 2; cartBtn.style.order = 3; calBtn.style.order = 4;
+          } else {
+            listBtn.style.order = 1; cartBtn.style.order = 2; calBtn.style.order = 3; scanBtn.style.order = 4;
+          }
+        }
+
+        // Mirror camera button order inside Scan Modal thumb dock
+        const camBtn = $('btnStartLiveCam');
+        const albLbl = $('ocrFileInput')?.parentElement;
+        const demoBtn = $('btnDemoScan');
+        if (camBtn && albLbl && demoBtn) {
+          if (pos === 'left') {
+            camBtn.style.order = 1; albLbl.style.order = 2; demoBtn.style.order = 3;
+          } else if (pos === 'center') {
+            albLbl.style.order = 1; camBtn.style.order = 2; demoBtn.style.order = 3;
+          } else {
+            albLbl.style.order = 1; demoBtn.style.order = 2; camBtn.style.order = 3;
+          }
+        }
+        saveState();
+      }
+
+      document.querySelectorAll('.scanpos-btn').forEach((b) => {
+        b.addEventListener('click', () => {
+          applyScanPosition(b.getAttribute('data-scanpos'));
+          const labels = { left: '좌측 하단', center: '중앙 하단', right: '우측 하단' };
+          showToast(`촬영 버튼 위치: ${labels[state.scanPos]}`);
+        });
+      });
+
+      // --- Frequent Items 3-Second Chips ---
+      function renderFrequentChips() {
+        const freq = {};
+        for (const h of state.history) {
+          for (const it of (h.items || [])) {
+            const k = it.name.trim();
+            if (!k) continue;
+            if (!freq[k]) freq[k] = { count: 0, price: it.finalTotal };
+            freq[k].count++;
+            freq[k].price = it.finalTotal;
+          }
+        }
+        let list = Object.entries(freq).sort((a, b) => b[1].count - a[1].count).slice(0, 6)
+          .map(([name, info]) => ({ name, price: info.price }));
+        if (list.length < 4) {
+          const defaults = [
+            { name: '계란 30구', price: 7900 },
+            { name: '우유 1000ml', price: 3200 },
+            { name: '삼겹살 600g', price: 15000 },
+            { name: '양파 1망', price: 4500 },
+            { name: '두부 1모', price: 2200 }
+          ];
+          for (const d of defaults) {
+            if (!list.some((x) => x.name === d.name)) list.push(d);
+            if (list.length >= 6) break;
+          }
+        }
+        const box = $('frequentChips');
+        box.innerHTML = list.map((it) => `
+          <button type="button" data-freqname="${escapeHtml(it.name)}" data-freqprice="${it.price}" class="px-2 py-1 rounded-full bg-orange-50 hover:bg-orange-100 border border-orange-200 text-[10px] font-bold text-[#9A3412]">
+            + ${escapeHtml(it.name)}
+          </button>
+        `).join('');
+      }
+
+      $('frequentChips').addEventListener('click', (e) => {
+        const b = e.target.closest('[data-freqname]');
+        if (!b) return;
+        const name = b.getAttribute('data-freqname');
+        const estPrice = parseInt(b.getAttribute('data-freqprice'), 10) || 0;
+        state.plans.push({ id: 'p_' + Date.now() + Math.random().toString(36).slice(2, 5), name, estPrice });
+        showToast(`📋 '${name}' 리스트에 추가됨`);
+        renderAll();
+      });
+
+      // --- Voice Quick Add (Free Web Speech API) ---
+      $('btnVoiceAdd').addEventListener('click', () => {
+        const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!SR) {
+          showToast('이 브라우저에서는 음성 인식을 지원하지 않습니다. (모바일 크롬/사파리 지원)');
+          return;
+        }
+        try {
+          const rec = new SR();
+          rec.lang = 'ko-KR';
+          rec.interimResults = false;
+          rec.maxAlternatives = 1;
+          showToast('🎤 말씀해 주세요 (예: "양파 4500원")');
+          rec.onresult = (ev) => {
+            const spoken = ev.results[0][0].transcript || '';
+            const numMatch = spoken.replace(/,/g, '').match(/(\d{2,7})/);
+            const price = numMatch ? parseInt(numMatch[1], 10) : 0;
+            const name = spoken.replace(/\d[\d,]*\s*원?/g, '').trim() || spoken;
+            openScanModal({ name, price });
+            if ($('chkQuickScan').checked && price > 0) $('btnAddToCart').click();
+            else showToast(`🎤 인식됨: ${name} ${price ? fmtWon(price) : ''}`);
+          };
+          rec.onerror = () => showToast('음성을 인식하지 못했습니다. 다시 눌러주세요.');
+          rec.start();
+        } catch (err) {
+          showToast('음성 권한을 허용해 주세요.');
+        }
+      });
+
+      // Init
+      loadState();
+      $('cartDiscPct').value = state.cartDiscounts.pct;
+      $('cartDiscWon').value = state.cartDiscounts.won;
+      $('cardMinSpend').value = state.cartDiscounts.cardMin;
+      $('cardDiscWon').value = state.cartDiscounts.cardWon;
+      applyScanPosition(state.scanPos);
+      renderAll();
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('./sw.js').catch(() => {});
+        });
+      }
+    })();
+  </script>
+</body>
+</html>
