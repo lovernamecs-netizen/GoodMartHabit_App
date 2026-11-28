@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#F97316" />
   <link rel="manifest" href="manifest.json" />
   <link rel="apple-touch-icon" href="icon-512.png" />
@@ -17,6 +17,76 @@
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
       background-color: #fffaf5;
       -webkit-tap-highlight-color: transparent;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      text-rendering: optimizeLegibility;
+    }
+    .safe-top { padding-top: env(safe-area-inset-top, 0px); }
+    .safe-bottom { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 6px); }
+
+    /* 2026 Liquid Glass & Water-Droplet Motion Physics */
+    button, label.cursor-pointer {
+      position: relative;
+      overflow: hidden;
+      transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.25s ease, background-color 0.2s ease;
+    }
+    button:active, label.cursor-pointer:active {
+      transform: scale(0.95, 1.03);
+    }
+    .droplet-squish {
+      animation: dropletSquish 0.42s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    @keyframes dropletSquish {
+      0%   { transform: scale(1, 1); }
+      30%  { transform: scale(1.07, 0.91); }
+      60%  { transform: scale(0.96, 1.04); }
+      82%  { transform: scale(1.02, 0.99); }
+      100% { transform: scale(1, 1); }
+    }
+    .droplet-ripple {
+      position: absolute;
+      border-radius: 9999px;
+      pointer-events: none;
+      background: radial-gradient(circle, rgba(255,255,255,0.68) 0%, rgba(255,255,255,0.22) 55%, rgba(249,115,22,0.18) 80%, transparent 100%);
+      box-shadow: inset 0 0 8px rgba(255,255,255,0.65);
+      transform: scale(0);
+      opacity: 0.9;
+      animation: dropletRipple 0.54s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    @keyframes dropletRipple {
+      0%   { transform: scale(0); opacity: 0.85; }
+      70%  { opacity: 0.45; }
+      100% { transform: scale(2.8); opacity: 0; }
+    }
+    .modal-backdrop {
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      animation: backdropFade 0.24s ease-out forwards;
+    }
+    @keyframes backdropFade {
+      from { opacity: 0; }
+      to   { opacity: 1; }
+    }
+    .modal-droplet-panel {
+      animation: modalDropletPop 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+      box-shadow: 0 20px 45px -12px rgba(15, 23, 42, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+    }
+    @keyframes modalDropletPop {
+      0%   { opacity: 0; transform: translateY(28px) scale(0.9, 0.84); }
+      55%  { opacity: 1; transform: translateY(-4px) scale(1.02, 1.03); }
+      80%  { transform: translateY(1px) scale(0.99, 0.99); }
+      100% { opacity: 1; transform: translateY(0) scale(1, 1); }
+    }
+    .toast-droplet {
+      animation: toastDrop 0.36s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+    @keyframes toastDrop {
+      0%   { opacity: 0; transform: translate(-50%, -14px) scale(0.86); }
+      65%  { opacity: 1; transform: translate(-50%, 3px) scale(1.04, 0.96); }
+      100% { opacity: 1; transform: translate(-50%, 0) scale(1, 1); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .droplet-squish, .droplet-ripple, .modal-backdrop, .modal-droplet-panel, .toast-droplet { animation: none !important; }
     }
     .mart-blue { background-color: #F97316; }
     .mart-red { background-color: #EA580C; }
@@ -30,11 +100,11 @@
     ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
   </style>
 </head>
-<body class="text-slate-900 min-h-screen flex justify-center bg-[#ffedd5]">
-  <!-- Mobile-First App Shell -->
-  <div class="w-full max-w-md md:max-w-4xl lg:max-w-5xl bg-[#fffcf9] min-h-screen flex flex-col shadow-2xl relative pb-24 transition-all duration-300">
+<body class="text-slate-900 min-h-screen bg-[#fffcf9] m-0 p-0">
+  <!-- 100% Full-Bleed Edge-to-Edge Native App Shell -->
+  <div class="w-full bg-[#fffcf9] min-h-screen flex flex-col relative pb-24">
     <!-- Top Warehouse Mart Header (Costco/Walmart Inspired) -->
-    <header class="mart-blue text-white sticky top-0 z-30 shadow-md">
+    <header class="mart-blue text-white sticky top-0 z-30 shadow-md safe-top">
       <div class="px-4 pt-3 pb-2.5 flex items-center justify-between gap-2">
         <div class="flex items-center gap-2">
           <div class="w-8 h-8 rounded-lg mart-yellow text-slate-950 font-extrabold text-sm flex items-center justify-center shadow-sm">
@@ -42,7 +112,7 @@
           </div>
           <div>
             <div class="flex items-center gap-1.5">
-              <h1 class="font-extrabold text-base tracking-tight leading-none">좋은마트습관</h1>
+              <h1 class="font-extrabold text-lg tracking-tight leading-none">좋은마트습관</h1>
               <span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold bg-white/20 text-[#FEF08A] tracking-wide">MART</span>
               <span class="hidden md:inline-block px-1.5 py-0.5 rounded text-[9px] font-extrabold bg-white text-[#EA580C] tracking-wide">50:50 FOLD</span>
             </div>
@@ -75,7 +145,7 @@
           <div>
             <div class="text-[10px] text-amber-950/80 font-bold">현재 카트 예상 결제액 (할인 반영)</div>
             <div class="flex items-baseline gap-2">
-              <span id="hdrCartTotal" class="text-xl font-extrabold num-tabular text-slate-950">0원</span>
+              <span id="hdrCartTotal" class="text-2xl font-extrabold num-tabular text-slate-950">0원</span>
               <span id="hdrDeltaBadge" class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-600 text-white num-tabular">예산 내</span>
             </div>
           </div>
@@ -108,7 +178,7 @@
         <div class="bg-white rounded-xl border border-slate-200 p-3 shadow-xs space-y-2.5">
           <div class="flex items-center justify-between">
             <h2 class="text-xs font-extrabold text-slate-800 uppercase tracking-wide">장보기 체크리스트 작성</h2>
-            <button id="btnLoadMartSample" type="button" class="text-[11px] font-bold text-[#EA580C] hover:underline">샘플 리스트 채우기</button>
+            
           </div>
           <div class="grid grid-cols-12 gap-1.5">
             <input id="planName" type="text" placeholder="품목명 (예: 삼겹살)" class="col-span-6 rounded-lg border border-slate-300 px-2 py-2 text-xs min-w-0 focus:outline-none focus:ring-2 focus:ring-[#F97316]" />
@@ -244,34 +314,34 @@
     </main>
 
     <!-- Bottom Navigation (Configurable Left / Center / Right Scan Button — Default: Bottom-Left) -->
-    <nav id="bottomNav" class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md md:max-w-4xl lg:max-w-5xl bg-white border-t border-orange-200 px-2.5 py-1.5 flex items-center justify-between gap-1 z-30 shadow-[0_-4px_12px_rgba(0,0,0,0.06)]">
-      <!-- Scan Button (order controlled by scanPos: left=1, center=2, right=4) -->
-      <button id="btnOpenScanner" type="button" class="order-1 px-3.5 py-2.5 rounded-2xl mart-blue text-white shadow-md flex items-center gap-1.5 active:scale-95 transition shrink-0">
-        <span class="text-base leading-none">📷</span>
+    <nav id="bottomNav" class="fixed bottom-0 left-0 right-0 w-full bg-white border-t border-orange-200 px-3 pt-2 safe-bottom flex items-center justify-between gap-1 z-30 shadow-[0_-4px_14px_rgba(0,0,0,0.08)]">
+      <!-- Scan Button (Crisp Vector Camera SVG, order controlled by scanPos) -->
+      <button id="btnOpenScanner" type="button" class="order-1 px-4 py-2.5 rounded-2xl mart-blue text-white shadow-md flex items-center gap-1.5 active:scale-95 transition shrink-0">
+        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h2l1.5-2h7L17 7h2a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><circle cx="12" cy="13" r="3.5"/></svg>
         <span class="text-xs font-extrabold whitespace-nowrap">가격표 스캔</span>
       </button>
 
-      <button type="button" data-view="list" class="nav-btn order-2 flex flex-col items-center gap-0.5 px-2.5 py-1 text-[#EA580C] font-bold">
-        <span class="text-base leading-none">📋</span>
-        <span class="text-[10px]">리스트</span>
+      <button type="button" data-view="list" class="nav-btn order-2 flex flex-col items-center gap-0.5 px-3 py-1 text-[#EA580C] font-bold">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
+        <span class="text-[11px]">리스트</span>
       </button>
 
-      <button type="button" data-view="cart" class="nav-btn order-3 flex flex-col items-center gap-0.5 px-2.5 py-1 text-slate-400 font-semibold relative">
-        <span class="text-base leading-none">🛒</span>
-        <span class="text-[10px]">내 카트</span>
-        <span id="navCartBadge" class="hidden absolute top-0 right-0.5 px-1.5 py-0.2 rounded-full mart-red text-white text-[9px] font-bold num-tabular">0</span>
+      <button type="button" data-view="cart" class="nav-btn order-3 flex flex-col items-center gap-0.5 px-3 py-1 text-slate-400 font-semibold relative">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
+        <span class="text-[11px]">내 카트</span>
+        <span id="navCartBadge" class="hidden absolute top-0 right-1 px-1.5 py-0.2 rounded-full mart-red text-white text-[10px] font-bold num-tabular">0</span>
       </button>
 
-      <button type="button" data-view="calendar" class="nav-btn order-4 flex flex-col items-center gap-0.5 px-2.5 py-1 text-slate-400 font-semibold">
-        <span class="text-base leading-none">📅</span>
-        <span class="text-[10px]">캘린더</span>
+      <button type="button" data-view="calendar" class="nav-btn order-4 flex flex-col items-center gap-0.5 px-3 py-1 text-slate-400 font-semibold">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+        <span class="text-[11px]">캘린더</span>
       </button>
     </nav>
   </div>
 
   <!-- MODAL 1: One-Handed Bottom-Sheet Camera OCR Scanner -->
-  <div id="scanModal" class="fixed inset-0 z-50 hidden bg-slate-950/70 flex items-end justify-center p-0 sm:p-4">
-    <div class="bg-white w-full max-w-md rounded-t-2xl sm:rounded-2xl max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
+  <div id="scanModal" class="modal-backdrop fixed inset-0 z-50 hidden bg-slate-950/55 flex items-end justify-center p-0 sm:p-4">
+    <div class="modal-droplet-panel bg-white/95 backdrop-blur-md w-full max-w-md rounded-t-2xl sm:rounded-2xl max-h-[92vh] flex flex-col overflow-hidden">
       <!-- Compact Header -->
       <div class="px-4 py-3 flex items-center justify-between border-b border-orange-100 shrink-0">
         <div>
@@ -285,9 +355,9 @@
       <div class="p-4 space-y-3 overflow-y-auto flex-1">
         <!-- Live Camera Viewfinder (hidden until opened) -->
         <div id="liveCamWrap" class="hidden relative rounded-xl overflow-hidden bg-slate-900 border-2 border-[#F97316]">
-          <video id="liveCamVideo" autoplay playsinline muted class="w-full h-44 object-cover"></video>
-          <div class="absolute inset-0 pointer-events-none flex items-center justify-center">
-            <div class="w-4/5 h-16 border-2 border-dashed border-amber-300 rounded-lg bg-amber-300/10 flex items-end justify-center pb-1">
+          <video id="liveCamVideo" autoplay playsinline muted class="w-full h-72 sm:h-80 object-cover"></video>
+          <div class="absolute inset-0 pointer-events-none flex items-center justify-center pb-10">
+            <div class="w-[88%] h-44 border-2 border-dashed border-amber-300 rounded-xl bg-amber-300/10 flex items-end justify-center pb-1.5">
               <span class="text-[10px] font-bold text-amber-200 bg-slate-900/70 px-2 py-0.5 rounded">가격표를 맞춰주세요</span>
             </div>
           </div>
@@ -392,39 +462,35 @@
         </div>
       </div>
 
-      <!-- Sticky Bottom Thumb Dock (Quick-Scan Toggle + Camera + Voice + Add to Cart) -->
+      <!-- Sticky Bottom Thumb Dock (Clean 2-Button Row: Camera Left + Add to Cart Right) -->
       <div class="p-3 bg-white border-t border-orange-200 space-y-2 shrink-0">
         <div class="flex items-center justify-between text-[11px] px-0.5">
           <label class="flex items-center gap-1.5 font-bold text-slate-700 cursor-pointer">
             <input id="chkQuickScan" type="checkbox" class="rounded accent-[#F97316]" />
-            <span>⚡ 찍자마자 바로 카트 담기 (연속 스캔)</span>
+            <span>⚡ 찍자마자 바로 담기</span>
           </label>
           <button id="btnVoiceAdd" type="button" class="px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 font-extrabold text-[11px]">
             🎤 음성 담기
           </button>
         </div>
-        <div id="modalCamDock" class="grid grid-cols-3 gap-1.5">
-          <button id="btnStartLiveCam" type="button" class="py-2.5 px-2 rounded-xl bg-orange-100 hover:bg-orange-200 text-[#9A3412] text-[11px] font-extrabold active:scale-98">
-            📷 카메라 촬영
+        <input id="ocrFileInput" type="file" accept="image/*" capture="environment" class="hidden" />
+        <div class="grid grid-cols-2 gap-2">
+          <button id="btnStartLiveCam" type="button" class="py-3.5 px-3 rounded-xl bg-orange-100 hover:bg-orange-200 text-[#9A3412] text-sm font-extrabold flex items-center justify-center gap-1.5">
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h2l1.5-2h7L17 7h2a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><circle cx="12" cy="13" r="3.5"/></svg>
+            <span>카메라 촬영</span>
           </button>
-          <label class="flex items-center justify-center py-2.5 px-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold cursor-pointer">
-            <span>🖼️ 앨범</span>
-            <input id="ocrFileInput" type="file" accept="image/*" capture="environment" class="hidden" />
-          </label>
-          <button id="btnDemoScan" type="button" class="py-2.5 px-2 rounded-xl mart-yellow text-slate-900 text-[11px] font-extrabold">
-            ⚡ 샘플 스캔
+          <button id="btnAddToCart" type="button" class="py-3.5 px-3 rounded-xl mart-blue text-white text-sm font-extrabold shadow-md flex items-center justify-center gap-1.5">
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
+            <span>카트에 담기</span>
           </button>
         </div>
-        <button id="btnAddToCart" type="button" class="w-full py-3.5 rounded-xl mart-blue text-white text-sm font-extrabold shadow-md active:scale-98 transition">
-          🛒 카트에 담기 (삐빅!)
-        </button>
       </div>
     </div>
   </div>
 
   <!-- MODAL 2: Unit Price A vs B Comparator -->
-  <div id="compareModal" class="fixed inset-0 z-50 hidden bg-slate-950/70 flex items-center justify-center p-4">
-    <div class="bg-white w-full max-w-sm rounded-2xl p-4 space-y-3 shadow-2xl">
+  <div id="compareModal" class="modal-backdrop fixed inset-0 z-50 hidden bg-slate-950/55 flex items-center justify-center p-4">
+    <div class="modal-droplet-panel bg-white/95 backdrop-blur-md w-full max-w-sm rounded-2xl p-4 space-y-3">
       <div class="flex items-center justify-between border-b border-slate-200 pb-2">
         <h3 class="text-sm font-extrabold text-slate-900">100g / 100ml 가성비 비교기</h3>
         <button id="btnCloseCompare" type="button" class="text-slate-400 font-bold px-2">✕</button>
@@ -450,8 +516,8 @@
   </div>
 
   <!-- MODAL 3: Checkout Receipt Adjustment -->
-  <div id="checkoutModal" class="fixed inset-0 z-50 hidden bg-slate-950/70 flex items-center justify-center p-4">
-    <div class="bg-white w-full max-w-sm rounded-2xl p-4 space-y-3 shadow-2xl">
+  <div id="checkoutModal" class="modal-backdrop fixed inset-0 z-50 hidden bg-slate-950/55 flex items-center justify-center p-4">
+    <div class="modal-droplet-panel bg-white/95 backdrop-blur-md w-full max-w-sm rounded-2xl p-4 space-y-3">
       <div class="flex items-center justify-between border-b border-slate-200 pb-2">
         <h3 class="text-sm font-extrabold text-slate-900">영수증 최종 정산 &amp; 저장</h3>
         <button id="btnCloseCheckout" type="button" class="text-slate-400 font-bold px-2">✕</button>
@@ -480,8 +546,8 @@
   </div>
 
   <!-- MODAL 4: PRO Preview -->
-  <div id="proModal" class="fixed inset-0 z-50 hidden bg-slate-950/70 flex items-center justify-center p-4">
-    <div class="bg-white w-full max-w-sm rounded-2xl p-5 space-y-3 shadow-2xl">
+  <div id="proModal" class="modal-backdrop fixed inset-0 z-50 hidden bg-slate-950/55 flex items-center justify-center p-4">
+    <div class="modal-droplet-panel bg-white/95 backdrop-blur-md w-full max-w-sm rounded-2xl p-5 space-y-3">
       <div class="flex items-center justify-between">
         <span class="px-2 py-0.5 rounded mart-yellow text-slate-950 text-[10px] font-extrabold">좋은마트습관 PRO</span>
         <button id="btnClosePro" type="button" class="text-slate-400 font-bold px-2">✕</button>
@@ -500,8 +566,8 @@
   </div>
 
   <!-- MODAL 5: Budget Edit -->
-  <div id="budgetModal" class="fixed inset-0 z-50 hidden bg-slate-950/70 flex items-center justify-center p-4">
-    <div class="bg-white w-full max-w-xs rounded-2xl p-4 space-y-3 shadow-2xl">
+  <div id="budgetModal" class="modal-backdrop fixed inset-0 z-50 hidden bg-slate-950/55 flex items-center justify-center p-4">
+    <div class="modal-droplet-panel bg-white/95 backdrop-blur-md w-full max-w-xs rounded-2xl p-4 space-y-3">
       <h3 class="text-sm font-extrabold text-slate-900">이번 장보기 목표 예산</h3>
       <input id="budgetInput" type="number" min="1000" step="5000" value="50000" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-base font-extrabold num-tabular" />
       <div class="flex gap-2">
@@ -512,7 +578,7 @@
   </div>
 
   <!-- Toast -->
-  <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 hidden max-w-xs bg-slate-900 text-white text-xs font-bold px-4 py-2 rounded-full shadow-lg whitespace-nowrap"></div>
+  <div id="toast" class="toast-droplet fixed top-20 left-1/2 -translate-x-1/2 z-50 hidden max-w-xs bg-slate-900 text-white text-xs font-bold px-4 py-2 rounded-full shadow-lg whitespace-nowrap"></div>
 
   <script>
     (function () {
@@ -793,7 +859,7 @@
 
         const box = $('planListContainer');
         if (!state.plans.length) {
-          box.innerHTML = `<div class="bg-white border border-slate-200 rounded-xl p-6 text-center text-xs text-slate-400">살 품목을 적거나 '샘플 리스트 채우기'를 눌러 시작해 보세요.</div>`;
+          box.innerHTML = `<div class="bg-white border border-slate-200 rounded-xl p-6 text-center text-xs text-slate-400">위에서 살 품목을 입력하거나 단골 칩을 눌러 장보기 리스트를 작성해 보세요.</div>`;
           return;
         }
         box.innerHTML = state.plans.map((p) => {
@@ -1301,22 +1367,7 @@
         if (file) await runOcrOnBlob(file);
       });
 
-      // Sample Price Tag OCR Demo (Works instantly without camera)
-      $('btnDemoScan').addEventListener('click', () => {
-        const demos = [
-          '무항생제 대란 30구\n정상가 8,900원\n회원·제휴카드가 7,480원',
-          '한돈 국내산 삼겹살\n100g당 2,680원\n행사할인 10%',
-          '서울우유 1000ml\n1+1 행사\n3,200원',
-          '프리미엄 초콜릿 쿠키\n일반가 4,900원\n카드가 3,900원'
-        ];
-        const sampleText = demos[demoScanIdx % demos.length];
-        demoScanIdx++;
-        const parsed = parsePriceTagText(sampleText);
-        openScanModal(parsed);
-        if (parsed.discType === '1+1') $('scanQty').value = 2;
-        updateScanPreview();
-        if ($('chkQuickScan').checked) { $('btnAddToCart').click(); } else { showToast('샘플 가격표 스캔 완료! (일반가+회원가 동시 인식)'); }
-      });
+
 
       $('btnAddToCart').addEventListener('click', () => {
         const name = $('scanName').value.trim();
@@ -1442,41 +1493,6 @@
         renderAll();
       });
 
-      // Sample Shopping List + Past History Loader
-      $('btnLoadMartSample').addEventListener('click', () => {
-        state.plans = [
-          { id: 'p_1', name: '삼겹살 600g', estPrice: 15000 },
-          { id: 'p_2', name: '계란 30구', estPrice: 7900 },
-          { id: 'p_3', name: '서울우유 1000ml', estPrice: 3200 },
-          { id: 'p_4', name: '양파 1망', estPrice: 4500 }
-        ];
-        if (!state.history.length) {
-          const today = new Date();
-          const prevDay = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-05`;
-          state.history.push({
-            id: 'h_sample',
-            date: prevDay,
-            mart: '코스트코',
-            total: 34200,
-            plannedSum: 29700,
-            impulseSum: 4500,
-            items: [
-              { name: '무항생제 대란 30구', planId: 'p_2', finalTotal: 7900 },
-              { name: '한돈 삼겹살', planId: 'p_1', finalTotal: 15500 },
-              { name: '베이커리 크루아상', planId: '', finalTotal: 4500 }
-            ]
-          });
-        }
-        showToast('샘플 장보기 리스트와 지난 구매 이력이 로드되었습니다!');
-        renderAll();
-      });
-
-      ['scanModal', 'compareModal', 'checkoutModal', 'proModal', 'budgetModal'].forEach((mid) => {
-        $(mid).addEventListener('click', (e) => {
-          if (e.target === $(mid)) { if (mid === 'scanModal') stopLiveCamera(); $(mid).classList.add('hidden'); }
-        });
-      });
-
       function applyScanPosition(pos) {
         state.scanPos = pos;
         document.querySelectorAll('.scanpos-btn').forEach((b) => {
@@ -1500,19 +1516,7 @@
           }
         }
 
-        // Mirror camera button order inside Scan Modal thumb dock
-        const camBtn = $('btnStartLiveCam');
-        const albLbl = $('ocrFileInput')?.parentElement;
-        const demoBtn = $('btnDemoScan');
-        if (camBtn && albLbl && demoBtn) {
-          if (pos === 'left') {
-            camBtn.style.order = 1; albLbl.style.order = 2; demoBtn.style.order = 3;
-          } else if (pos === 'center') {
-            albLbl.style.order = 1; camBtn.style.order = 2; demoBtn.style.order = 3;
-          } else {
-            albLbl.style.order = 1; demoBtn.style.order = 2; camBtn.style.order = 3;
-          }
-        }
+
         saveState();
       }
 
@@ -1598,6 +1602,26 @@
         }
       });
 
+      // Global Water-Droplet Tap Ripple & Elastic Squish Micro-Interaction
+      document.addEventListener('pointerdown', (e) => {
+        const target = e.target.closest('button, label.cursor-pointer');
+        if (!target || target.disabled) return;
+        const rect = target.getBoundingClientRect();
+        const size = Math.max(rect.width, rect.height) * 0.85;
+        const ripple = document.createElement('span');
+        ripple.className = 'droplet-ripple';
+        ripple.style.width = size + 'px';
+        ripple.style.height = size + 'px';
+        ripple.style.left = (e.clientX - rect.left - size / 2) + 'px';
+        ripple.style.top = (e.clientY - rect.top - size / 2) + 'px';
+        target.appendChild(ripple);
+        ripple.addEventListener('animationend', () => ripple.remove(), { once: true });
+
+        target.classList.remove('droplet-squish');
+        void target.offsetWidth;
+        target.classList.add('droplet-squish');
+      });
+
       // Init
       loadState();
       $('cartDiscPct').value = state.cartDiscounts.pct;
@@ -1606,11 +1630,7 @@
       $('cardDiscWon').value = state.cartDiscounts.cardWon;
       applyScanPosition(state.scanPos);
       renderAll();
-      if ('serviceWorker' in navigator) {
-        window.addEventListener('load', () => {
-          navigator.serviceWorker.register('./sw.js').catch(() => {});
-        });
-      }
+      if ('serviceWorker' in navigator) { window.addEventListener('load', () => { navigator.serviceWorker.register('./sw.js').catch(() => {}); }); }
     })();
   </script>
 </body>
